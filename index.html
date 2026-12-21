@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>¿Te entra esta historia?</title>
+<meta name="description" content="Cinco historias en tarjetas breves: gancho de 30 segundos, sin desenlace, y tú eliges cómo seguir.">
+<style>
+  :root{--bg:#10131a;--card:#1a1f2b;--text:#f2f0ea;--muted:#a9b0bf;--line:#2c3446}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+  main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+  header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+  h1{font-size:1.35rem;margin:0}
+  #progress{color:var(--muted);font-size:.9rem;white-space:nowrap}
+  .bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0 18px}
+  .bar i{display:block;height:100%;background:#e8b34b;width:0;transition:width .3s}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+  .genre{text-transform:uppercase;letter-spacing:.08em;font-size:.75rem;font-weight:700}
+  .cover{display:block;margin:14px auto 4px;max-width:210px;width:62%}
+  .cover img{width:100%;border-radius:10px;display:block;box-shadow:0 10px 24px rgba(0,0,0,.5)}
+  .cover small{display:block;text-align:center;color:var(--muted);margin-top:6px;font-size:.75rem}
+  h2{font-size:1.7rem;line-height:1.15;margin:.35em 0 .1em}
+  .author{color:var(--muted);margin:0 0 10px}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .meta span{border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:.8rem;color:var(--muted)}
+  .hook{font-size:1.12rem}
+  .more{display:none;background:rgba(255,255,255,.04);border-radius:14px;padding:14px;margin:14px 0}
+  .more.open{display:block}
+  button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:#232b3d;color:var(--text);padding:11px 14px}
+  button:active{transform:scale(.98)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .primary{background:#e8b34b;color:#221a05;border-color:#e8b34b;font-weight:700;flex:1}
+  fieldset{border:0;padding:0;margin:18px 0 0}
+  legend{font-weight:700;margin-bottom:8px}
+  .scale{display:flex;gap:8px}
+  .scale button{flex:1;font-size:1.1rem;padding:12px 0}
+  .choices{display:grid;gap:8px}
+  button[aria-pressed="true"]{background:#e8b34b;color:#221a05;border-color:#e8b34b;font-weight:700}
+  label.check{display:flex;gap:10px;align-items:center;margin-top:16px;color:var(--muted)}
+  input[type="text"],textarea,select{width:100%;font:inherit;color:var(--text);background:#121722;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
+  textarea{min-height:96px;resize:vertical}
+  .hint{color:var(--muted);font-size:.9rem}
+  .nav{display:flex;gap:8px;margin-top:22px}
+  .nav .primary{flex:2}
+  details{margin-top:26px;color:var(--muted);font-size:.85rem}
+  details a{color:#c9d4ea}
+  .ok{color:#9fe6a8}.warn{color:#ffd27a}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  td,th{border-bottom:1px solid var(--line);padding:8px 4px;text-align:left;vertical-align:top}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>¿Te entra esta historia?</h1><span id="progress"></span></header>
+  <div class="bar"><i id="barfill"></i></div>
+  <section id="app" aria-live="polite"></section>
+  <details>
+    <summary>Para Jose: referencias y créditos</summary>
+    <p>Contenido sin desenlace a partir de las fichas de la fase 0 del proyecto «Lector de ebooks con IA», idea de Jose Antonio Vacas (@javacasm), 21/12/2026. Las portadas se enlazan desde su fuente y pertenecen a sus editoriales; pulsa una portada para ver su origen. Disponibilidad de películas y series: comprobar en JustWatch/TMDB el día de usarla, porque los catálogos rotan.</p>
+    <p>Referencias: <a href="https://www.planetadelibros.com/libro-y-no-quedo-ninguno/354268?soporte=202340">Planeta de Libros</a> · <a href="https://actualtv.es/los-juegos-del-hambre-hbo-max-espana/">ActualTV</a> · <a href="https://www.justwatch.com/es/pelicula/orgullo-y-prejuicio">JustWatch, Orgullo y prejuicio</a> · <a href="https://www.justwatch.com/es/pelicula/the-girl-on-the-train">JustWatch, La chica del tren</a> · <a href="https://www.audiobookebook.com/es/el-hobbit-libro-j-r-r-tolkien/">AudioBookEbook, El hobbit</a>.</p>
+  </details>
+</main>
+<script>
+"use strict";
+/* URL de la aplicación web de Google Apps Script que guarda en Google Sheets.
+   Se rellena siguiendo el README del repositorio. Sin URL, los resultados
+   quedan guardados en este dispositivo y se pueden descargar en CSV. */
+const ENDPOINT_RESULTADOS = "";
+
+const LIBROS = [
+ {genero:"Misterio corto",color:"#e8b34b",titulo:"Y no quedó ninguno",autor:"Agatha Christie · 1939",
+  portada:"https://www.librostogo.com/wp-content/uploads/2024/08/portada_y-no-quedo-ninguno_agatha-christie_202406172329.jpg",
+  fuentePortada:"https://www.librostogo.com/autores/agatha-christie/page/2/",
+  meta:["256 páginas","unas 6 horas","miniserie de 3 episodios"],
+  gancho:"Diez personas que no se conocen reciben una invitación para pasar unos días en una mansión en una isla. Al llegar, el anfitrión no está. Tras la primera cena, una grabación acusa a cada uno de un crimen del pasado… y empiezan a morir uno a uno, siguiendo una canción infantil. No hay nadie más en la isla.",
+  mas:"Cada invitado esconde algo, así que todos son sospechosos y todos tienen motivos para mentir. La isla queda aislada por el temporal: no se puede salir ni pedir ayuda. El grupo intenta organizarse mientras el número de supervivientes baja y la desconfianza sube. La gracia no es solo «quién lo hizo», sino ver cómo personas normales se desmoronan cuando saben que el asesino está entre ellos.",
+  ver:"Miniserie de la BBC de 2015, 3 episodios. También hay película clásica de 1945.",
+  paso:"Primer paso de 10 minutos: la llegada de los invitados a la isla. Ahí ya se intuye que cada uno oculta algo."},
+ {genero:"Acción y supervivencia",color:"#ff7a59",titulo:"Los juegos del hambre",autor:"Suzanne Collins · 2008",
+  portada:"https://images.booksense.com/images/756/600/9781713600756.jpg",
+  fuentePortada:"https://www.lykkebooks.com/book/9781713600756",
+  meta:["capítulos cortos","película de 2012","hay saga para seguir"],
+  gancho:"En un país dividido en distritos pobres gobernados por una capital rica, cada año se eligen por sorteo a dos jóvenes de cada distrito para luchar a muerte en un espectáculo televisado. Katniss se presenta voluntaria para ocupar el lugar de su hermana pequeña.",
+  mas:"Katniss no quiere ser una heroína: quiere sobrevivir y volver a casa. Pero el espectáculo necesita un personaje, y todo el país la está mirando. Cada decisión suya —aliarse, esconderse, desafiar— se convierte en televisión en directo.",
+  ver:"Película de 2012, de 2 h 22 min, y saga completa para seguir en cine o en libros.",
+  paso:"Primer paso de 10 minutos: el capítulo del sorteo. Termina justo cuando Katniss da un paso adelante."},
+ {genero:"Romance con ironía",color:"#f2a7c3",titulo:"Orgullo y prejuicio",autor:"Jane Austen · 1813",
+  portada:"https://images.cdn3.buscalibre.com/fit-in/660x660/58/48/5848c893515da373ab40898b29f2c344.jpg",
+  fuentePortada:"https://www.bookdelivery.com/lv-en/book-orgullo-y-prejuicio/9786289584219/p/55696301",
+  meta:["duelos verbales","película de 2005","serie de 2026","nada de romance pasteloso"],
+  gancho:"Elizabeth Bennet tiene la lengua más afilada de su pueblo y ninguna intención de casarse por conveniencia. El señor Darcy es rico, orgulloso y la desprecia en público la primera vez que se ven. A partir de ahí, cada encuentro es un duelo verbal… y los dos se equivocan mucho sobre el otro.",
+  mas:"Detrás de los bailes y las visitas hay una cuenta atrás muy práctica: las hermanas Bennet necesitan casarse bien o quedarse sin casa. Elizabeth lo sabe, pero no piensa pagar ese precio con cualquiera. El humor está en cómo cada personaje se delata hablando.",
+  ver:"Película de 2005 con Keira Knightley y serie de 6 episodios de 2026.",
+  paso:"Primer paso de 10 minutos: el primer baile y el comentario de Darcy que Elizabeth escucha."},
+ {genero:"Thriller actual",color:"#7fc8bc",titulo:"La chica del tren",autor:"Paula Hawkins · 2015",
+  portada:"https://i.blogs.es/e34899/71m543m-url/original.jpeg",
+  fuentePortada:"https://www.compradiccion.com/cine-series-y-libros/20-mejores-libros-para-regalar-esta-navidad-que-acertaras-seguro",
+  meta:["unas 496 páginas","capítulos como un diario","película de 2016"],
+  gancho:"Rachel coge el mismo tren cada mañana y desde la ventanilla observa a una pareja que parece perfecta. Un día ve algo que no encaja… y poco después la mujer de esa casa desaparece. Rachel quiere ayudar, pero tiene un problema: bebe, tiene lagunas de memoria y no sabe si lo que recuerda pasó de verdad.",
+  mas:"La historia se cuenta en trozos fechados, como un diario, y no solo desde Rachel. Cada voz añade una pieza y también una duda: nadie cuenta la verdad completa, ni siquiera a sí mismo.",
+  ver:"Película de 2016 con Emily Blunt.",
+  paso:"Primer paso de 10 minutos: las primeras páginas del tren, hasta que aparece la casa de la pareja."},
+ {genero:"Aventura y fantasía",color:"#a8d97c",titulo:"El hobbit",autor:"J. R. R. Tolkien · 1937",
+  portada:"https://hobbithunter.nl/wp-content/uploads/Spanish-Hobbit-37-scaled.jpg",
+  fuentePortada:"https://hobbithunter.nl/wp-content/uploads/Spanish-Hobbit-37-scaled.jpg",
+  meta:["aventura amable","3 películas: casi 8 horas","el libro, a ratos, es menos"],
+  gancho:"Bilbo lleva una vida tranquila y predecible hasta que un mago y trece enanos se presentan en su casa y lo contratan como «saqueador» para robar un tesoro custodiado por un dragón. Bilbo no quiere ir. Va.",
+  mas:"No es la densidad de El señor de los anillos: es una aventura contada con humor, con trolls, elfos, arañas gigantes y un anillo que Bilbo encuentra casi por casualidad. El viaje lo cambia más de lo que él cree.",
+  ver:"Trilogía de Peter Jackson (2012–2014). Dato curioso: verla entera lleva más tiempo que leer el libro a ratos.",
+  paso:"Primer paso de 10 minutos: la merienda inesperada en casa de Bilbo."}
+];
+
+const ELECCIONES = ["Ver la película o serie","Escuchar el resumen","Leer 10 minutos","Pasar"];
+const total = LIBROS.length + 1; // 5 libros + tarjeta final de sugerencia
+let paso = 0;
+const sesion = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+const respuestas = JSON.parse(localStorage.getItem("fase0-respuestas") || "{}");
+let sugerencia = JSON.parse(localStorage.getItem("fase0-sugerencia") || "{}");
+let alias = localStorage.getItem("fase0-alias") || "";
+
+const app = document.getElementById("app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function guardarLocal(){
+  localStorage.setItem("fase0-respuestas", JSON.stringify(respuestas));
+  localStorage.setItem("fase0-sugerencia", JSON.stringify(sugerencia));
+  localStorage.setItem("fase0-alias", alias);
+}
+function progreso(){
+  document.getElementById("progress").textContent = paso < total ? (paso+1) + " de " + total : "fin";
+  document.getElementById("barfill").style.width = Math.min(100, paso/total*100) + "%";
+}
+function hablar(texto){
+  if(!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texto);
+  u.lang = "es-ES"; u.rate = .98;
+  speechSynthesis.speak(u);
+}
+
+function tarjetaLibro(){
+  const b = LIBROS[paso];
+  const r = respuestas[b.titulo] || {};
+  app.innerHTML = `
+  <article class="card">
+    <div class="genre" style="color:${b.color}">${esc(b.genero)}</div>
+    <a class="cover" href="${esc(b.fuentePortada)}" target="_blank" rel="noopener">
+      <img src="${esc(b.portada)}" alt="Portada de ${esc(b.titulo)}" loading="lazy" referrerpolicy="no-referrer">
+      <small>Portada enlazada desde su fuente; pulsa para verla</small>
+    </a>
+    <h2>${esc(b.titulo)}</h2>
+    <p class="author">${esc(b.autor)}</p>
+    <div class="meta">${b.meta.map(m=>`<span>${esc(m)}</span>`).join("")}</div>
+    <p class="hook">${esc(b.gancho)}</p>
+    <div class="row">
+      <button id="escuchar" type="button">🔊 Escucharlo</button>
+      <button id="mas" type="button" aria-expanded="false">Quiero un poco más</button>
+    </div>
+    <div class="more" id="masTexto">
+      <p>${esc(b.mas)}</p>
+      <p><strong>Si prefieres verlo:</strong> ${esc(b.ver)}</p>
+      <p>${esc(b.paso)}</p>
+    </div>
+    <fieldset><legend>¿Cuánta curiosidad te da?</legend>
+      <div class="scale" id="escala">
+        ${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-pressed="${r.curiosidad===n}">${n}</button>`).join("")}
+      </div>
+    </fieldset>
+    <fieldset><legend>Si tuvieras que elegir una…</legend>
+      <div class="choices" id="eleccion">
+        ${ELECCIONES.map(e=>`<button type="button" data-e="${esc(e)}" aria-pressed="${r.eleccion===e}">${esc(e)}</button>`).join("")}
+      </div>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="conocida" ${r.yaConocia?"checked":""}> Ya conozco esta historia</label>
+    <label>¿Qué te frena, si algo?
+      <input type="text" id="frena" placeholder="El tema, la duración, que sea un libro…" value="${esc(r.frena||"")}">
+    </label>
+    <div class="nav">
+      ${paso>0?'<button id="atras" type="button">Atrás</button>':""}
+      <button id="siguiente" class="primary" type="button">${paso===LIBROS.length-1?"Última tarjeta":"Siguiente historia"}</button>
+    </div>
+  </article>`;
+  const resp = () => (respuestas[b.titulo] ??= {});
+  document.getElementById("escuchar").onclick = () => hablar(b.titulo + ". " + b.gancho);
+  document.getElementById("mas").onclick = ev => {
+    const caja = document.getElementById("masTexto");
+    const abierto = caja.classList.toggle("open");
+    ev.currentTarget.setAttribute("aria-expanded", abierto);
+    ev.currentTarget.textContent = abierto ? "Vale, suficiente" : "Quiero un poco más";
+    resp().pidioMas = abierto; guardarLocal();
+  };
+  document.getElementById("escala").onclick = ev => {
+    const btn = ev.target.closest("button"); if(!btn) return;
+    resp().curiosidad = Number(btn.dataset.n); guardarLocal(); tarjetaLibro();
+  };
+  document.getElementById("eleccion").onclick = ev => {
+    const btn = ev.target.closest("button"); if(!btn) return;
+    resp().eleccion = btn.dataset.e; guardarLocal(); tarjetaLibro();
+  };
+  document.getElementById("conocida").onchange = ev => { resp().yaConocia = ev.target.checked; guardarLocal(); };
+  document.getElementById("frena").oninput = ev => { resp().frena = ev.target.value; guardarLocal(); };
+  const atras = document.getElementById("atras");
+  if(atras) atras.onclick = () => { speechSynthesis?.cancel(); paso--; render(); };
+  document.getElementById("siguiente").onclick = () => { speechSynthesis?.cancel(); paso++; render(); };
+}
+
+function tarjetaSugerencia(){
+  app.innerHTML = `
+  <article class="card">
+    <div class="genre" style="color:#c9a7eb">Tu turno</div>
+    <h2>¿Y a ti qué te entraría?</h2>
+    <p class="hook">Si ninguna de las cinco era lo tuyo, mejor saberlo: añade un libro, una película o una serie que sí te interese, o el tipo de historia que te gustaría que te propusieran.</p>
+    <label>Tu nombre o apodo (opcional)
+      <input type="text" id="alias" autocomplete="nickname" value="${esc(alias)}">
+    </label>
+    <label>Es un…
+      <select id="tipo">
+        ${["Libro","Película","Serie","Tipo de historia / tema"].map(t=>`<option ${sugerencia.tipo===t?"selected":""}>${t}</option>`).join("")}
+      </select>
+    </label>
+    <label>Título o idea
+      <input type="text" id="tituloSugerido" placeholder="Escríbelo como te acuerdes" value="${esc(sugerencia.titulo||"")}">
+    </label>
+    <label>¿Por qué te interesa? (opcional)
+      <textarea id="motivo" placeholder="Me gustan las historias de… / vi un trozo y…">${esc(sugerencia.motivo||"")}</textarea>
+    </label>
+    <div class="nav">
+      <button id="atras" type="button">Atrás</button>
+      <button id="terminar" class="primary" type="button">Terminar y guardar</button>
+    </div>
+  </article>`;
+  document.getElementById("alias").oninput = e => { alias = e.target.value; guardarLocal(); };
+  document.getElementById("tipo").onchange = e => { sugerencia.tipo = e.target.value; guardarLocal(); };
+  document.getElementById("tituloSugerido").oninput = e => { sugerencia.titulo = e.target.value; guardarLocal(); };
+  document.getElementById("motivo").oninput = e => { sugerencia.motivo = e.target.value; guardarLocal(); };
+  document.getElementById("atras").onclick = () => { paso--; render(); };
+  document.getElementById("terminar").onclick = async () => { paso++; render(); await enviar(); };
+}
+
+function filas(){
+  const fecha = new Date().toISOString();
+  const filas = LIBROS.map(b => {
+    const r = respuestas[b.titulo] || {};
+    return {fecha, sesion, alias, tipo:"libro", titulo:b.titulo,
+      curiosidad:r.curiosidad ?? "", eleccion:r.eleccion ?? "",
+      yaConocia:r.yaConocia ? "sí" : "no", pidioMas:r.pidioMas ? "sí" : "no",
+      comentario:r.frena ?? "", sugerenciaTipo:"", sugerenciaTitulo:"", sugerenciaMotivo:""};
+  });
+  if(sugerencia.titulo || sugerencia.motivo){
+    filas.push({fecha, sesion, alias, tipo:"sugerencia", titulo:"",
+      curiosidad:"", eleccion:"", yaConocia:"", pidioMas:"", comentario:"",
+      sugerenciaTipo:sugerencia.tipo ?? "", sugerenciaTitulo:sugerencia.titulo ?? "",
+      sugerenciaMotivo:sugerencia.motivo ?? ""});
+  }
+  return filas;
+}
+
+async function enviar(){
+  const estado = document.getElementById("estadoEnvio");
+  const datos = filas();
+  localStorage.setItem("fase0-pendiente", JSON.stringify(datos));
+  if(!ENDPOINT_RESULTADOS){
+    estado.innerHTML = '<span class="warn">Guardado en este dispositivo.</span> Todavía no está conectado el Excel de Google (falta la URL en la configuración), así que descarga el CSV o copia el resumen.';
+    return;
+  }
+  estado.textContent = "Guardando en el Excel de Google…";
+  try{
+    await fetch(ENDPOINT_RESULTADOS, {method:"POST", mode:"no-cors",
+      headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({filas: datos})});
+    localStorage.removeItem("fase0-pendiente");
+    estado.innerHTML = '<span class="ok">Guardado en el Excel de Google.</span> Gracias.';
+  }catch(e){
+    estado.innerHTML = '<span class="warn">No se pudo enviar (¿sin conexión?).</span> Queda guardado en este dispositivo; descarga el CSV o copia el resumen.';
+  }
+}
+
+function resumenTexto(){
+  const lineas = LIBROS.map(b => {
+    const r = respuestas[b.titulo] || {};
+    return `- ${b.titulo}: curiosidad ${r.curiosidad ?? "—"}/5 · ${r.eleccion ?? "sin elegir"}${r.yaConocia?" · ya la conocía":""}${r.frena?` · frena: ${r.frena}`:""}`;
+  });
+  if(sugerencia.titulo) lineas.push(`- Sugerencia (${sugerencia.tipo||"—"}): ${sugerencia.titulo}${sugerencia.motivo?` — ${sugerencia.motivo}`:""}`);
+  return lineas.join("\n");
+}
+
+function tarjetaFinal(){
+  const filasHtml = LIBROS.map(b => {
+    const r = respuestas[b.titulo] || {};
+    return `<tr><td>${esc(b.titulo)}</td><td>${r.curiosidad ?? "—"}/5</td><td>${esc(r.eleccion ?? "—")}</td></tr>`;
+  }).join("");
+  app.innerHTML = `
+  <article class="card">
+    <div class="genre" style="color:#9fe6a8">Fin</div>
+    <h2>Gracias</h2>
+    <p id="estadoEnvio" class="hint">Guardando…</p>
+    <table><tr><th>Historia</th><th>Curiosidad</th><th>Elección</th></tr>${filasHtml}</table>
+    ${sugerencia.titulo?`<p><strong>Tu sugerencia:</strong> ${esc(sugerencia.titulo)}</p>`:""}
+    <div class="row">
+      <button id="copiar" type="button">Copiar resumen</button>
+      <button id="csv" type="button">Descargar CSV</button>
+      <button id="otra" type="button">Otra persona / repetir</button>
+    </div>
+  </article>`;
+  document.getElementById("copiar").onclick = async ev => {
+    try{ await navigator.clipboard.writeText(resumenTexto()); ev.target.textContent = "Copiado ✓"; }
+    catch(e){ ev.target.textContent = "No se pudo copiar"; }
+  };
+  document.getElementById("csv").onclick = () => {
+    const cab = Object.keys(filas()[0]);
+    const csv = [cab.join(";")].concat(filas().map(f => cab.map(k => `"${String(f[k]).replaceAll('"','""')}"`).join(";"))).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff"+csv], {type:"text/csv;charset=utf-8"}));
+    a.download = "resultados-fase0.csv"; a.click(); URL.revokeObjectURL(a.href);
+  };
+  document.getElementById("otra").onclick = () => {
+    localStorage.removeItem("fase0-respuestas"); localStorage.removeItem("fase0-sugerencia");
+    location.reload();
+  };
+}
+
+function render(){
+  progreso();
+  if(paso < LIBROS.length) tarjetaLibro();
+  else if(paso === LIBROS.length) tarjetaSugerencia();
+  else tarjetaFinal();
+  scrollTo(0,0);
+}
+render();
+</script>
+</body>
+</html>
