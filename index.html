@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>¿Te entra esta historia?</title>
+<title>¿Te engancha esta historia?</title>
 <meta name="description" content="Cinco historias en tarjetas breves: gancho de 30 segundos, sin desenlace, y tú eliges cómo seguir.">
 <style>
   :root{--bg:#10131a;--card:#1a1f2b;--text:#f2f0ea;--muted:#a9b0bf;--line:#2c3446}
@@ -52,7 +52,7 @@
 </head>
 <body>
 <main>
-  <header><h1>¿Te entra esta historia?</h1><span id="progress"></span></header>
+  <header><h1>¿Te engancha esta historia?</h1><span id="progress"></span></header>
   <div class="bar"><i id="barfill"></i></div>
   <section id="app" aria-live="polite"></section>
   <details>
@@ -307,9 +307,9 @@ function tarjetaFinal(){
     </div>
   </article>`;
   document.getElementById("compartir").onclick = async ev => {
-    const texto = "Mis respuestas a «¿Te entra esta historia?»\n" + resumenTexto();
+    const texto = "Mis respuestas a «¿Te engancha esta historia?»\n" + resumenTexto();
     if(navigator.share){
-      try{ await navigator.share({title:"¿Te entra esta historia?", text:texto}); }
+      try{ await navigator.share({title:"¿Te engancha esta historia?", text:texto}); }
       catch(e){ /* cancelado por la persona: no hacer nada */ }
     }else{
       try{ await navigator.clipboard.writeText(texto); ev.target.textContent = "Copiado: pégalo donde quieras ✓"; }

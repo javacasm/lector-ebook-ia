@@ -1,4 +1,4 @@
-# ¿Te entra esta historia? — Fase 0 del lector de ebooks con IA
+# ¿Te engancha esta historia? — Fase 0 del lector de ebooks con IA
 
 Web sencilla para validar el gancho del proyecto **lector de ebooks con IA**:
 cinco historias en tarjetas móviles (gancho de 30 segundos, sin desenlace,

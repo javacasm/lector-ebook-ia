@@ -1,5 +1,5 @@
 /**
- * Recibe los resultados de la web «¿Te entra esta historia?» (fase 0 del
+ * Recibe los resultados de la web «¿Te engancha esta historia?» (fase 0 del
  * lector de ebooks con IA) y añade una fila por respuesta a esta hoja.
  *
  * Instalación: ver README.md del repositorio.
