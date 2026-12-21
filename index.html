@@ -261,7 +261,7 @@ async function enviar(){
   const datos = filas();
   localStorage.setItem("fase0-pendiente", JSON.stringify(datos));
   if(!ENDPOINT_RESULTADOS){
-    estado.innerHTML = '<span class="warn">Guardado en este dispositivo.</span> Todavía no está conectado el Excel de Google (falta la URL en la configuración), así que descarga el CSV o copia el resumen.';
+    estado.innerHTML = '<span class="ok">Guardado en este dispositivo.</span> Pulsa «Enviar mis respuestas» para mandárselas a quien te enseñó las tarjetas.';
     return;
   }
   estado.textContent = "Guardando en el Excel de Google…";
@@ -298,11 +298,24 @@ function tarjetaFinal(){
     <table><tr><th>Historia</th><th>Curiosidad</th><th>Elección</th></tr>${filasHtml}</table>
     ${sugerencia.titulo?`<p><strong>Tu sugerencia:</strong> ${esc(sugerencia.titulo)}</p>`:""}
     <div class="row">
+      <button id="compartir" class="primary" type="button">Enviar mis respuestas</button>
+    </div>
+    <div class="row">
       <button id="copiar" type="button">Copiar resumen</button>
       <button id="csv" type="button">Descargar CSV</button>
       <button id="otra" type="button">Otra persona / repetir</button>
     </div>
   </article>`;
+  document.getElementById("compartir").onclick = async ev => {
+    const texto = "Mis respuestas a «¿Te entra esta historia?»\n" + resumenTexto();
+    if(navigator.share){
+      try{ await navigator.share({title:"¿Te entra esta historia?", text:texto}); }
+      catch(e){ /* cancelado por la persona: no hacer nada */ }
+    }else{
+      try{ await navigator.clipboard.writeText(texto); ev.target.textContent = "Copiado: pégalo donde quieras ✓"; }
+      catch(e){ ev.target.textContent = "Usa «Copiar resumen»"; }
+    }
+  };
   document.getElementById("copiar").onclick = async ev => {
     try{ await navigator.clipboard.writeText(resumenTexto()); ev.target.textContent = "Copiado ✓"; }
     catch(e){ ev.target.textContent = "No se pudo copiar"; }

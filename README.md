@@ -17,7 +17,15 @@ Las portadas se enlazan desde su fuente y pertenecen a sus editoriales.
    Source «Deploy from a branch», rama `main`, carpeta `/ (root)`.
 4. La web quedará en `https://javacasm.github.io/lector-ebook-ia/`.
 
-## Guardar los resultados en un Excel de Google (Google Sheets)
+## Guardar los resultados: modo simple (actual)
+
+Sin servidor ni cuentas: al terminar, el botón «Enviar mis respuestas»
+abre el menú de compartir del móvil (WhatsApp, correo…) con el resumen ya
+escrito, incluida la sugerencia final. También se puede copiar el resumen
+o descargar un CSV. Las respuestas quedan además guardadas en el propio
+dispositivo.
+
+## Guardar los resultados en un Excel de Google (Google Sheets, aplazado)
 
 Una web estática no puede escribir directamente en Sheets: hace falta un
 pequeño receptor en Google Apps Script, que vive dentro de la propia hoja.
