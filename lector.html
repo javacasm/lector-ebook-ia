@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lector de prueba — 10 obras libres</title>
 <style>
-:root{--fondo:#f7f3ea;--tinta:#26221c;--acento:#7a4a21;--tarjeta:#fffdf7;--borde:#e3d9c6}
+:root{--fondo:#f7f3ea;--tinta:#26221c;--acento:#7a4a21;--tarjeta:#fffdf7;--borde:#e3d9c6;--suave:#6b6355}
+html.oscuro{--fondo:#171512;--tinta:#e8e0d0;--acento:#d9a45b;--tarjeta:#221f1a;--borde:#3a352c;--suave:#a89c86}
+html.oscuro button.activo{color:#171512}
+select{background:var(--tarjeta);color:var(--tinta);border:1px solid var(--borde);border-radius:999px;padding:.45rem .6rem;max-width:100%}
 *{box-sizing:border-box}
 body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--fondo);color:var(--tinta)}
 header{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:.6rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;z-index:5}
@@ -17,7 +20,7 @@ main{max-width:44rem;margin:0 auto;padding:0 1rem 4rem}
 .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:1rem;padding:1rem 1.1rem;margin:.8rem 0}
 .libro{cursor:pointer}
 .libro h2{margin:.1rem 0;font-size:1.25rem}
-.libro .autor{color:#6b6355}
+.libro .autor{color:var(--suave)}
 #texto p{line-height:1.65;margin:.9em 0;text-align:justify}
 .controles{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin:.6rem 0}
 select,input[type=range]{font:inherit}
@@ -29,12 +32,12 @@ select,input[type=range]{font:inherit}
 #rsvp .palabra{font-size:min(2.6rem,12vw);min-height:4rem;text-align:center;width:100%;white-space:nowrap;overflow:hidden}
 #rsvp .guia{color:#999;font-size:.85rem;margin-bottom:1rem}
 .oculto{display:none}
-small{color:#6b6355}
+small{color:var(--suave)}
 a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso"></span></header>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
 <nav id="nav" class="oculto">
   <button data-vista="resumen" class="activo">Resumen</button>
   <button data-vista="leer">Leer</button>
@@ -113,6 +116,11 @@ a{color:var(--acento)}
 </div>
 
 <script>
+(function(){
+  const guardado=localStorage.getItem('lector-tema');
+  const oscuro=guardado?guardado==='oscuro':matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.classList.toggle('oscuro',oscuro);
+})();
 const RESUMEN_10M_ORGULLO = ["La historia empieza con una de las frases más famosas de la literatura: es verdad universalmente admitida que un soltero con buena fortuna necesita una mujer. En Longbourn, la casa de los Bennet, esa verdad se vive como una urgencia. El señor Bennet es irónico y distante; la señora Bennet, nerviosa y obsesionada con casar a sus cinco hijas: Jane, la bella y bondadosa; Elizabeth, la inteligente y burlona; Mary, la estudiosa; y Kitty y Lydia, las pequeñas, locas por los oficiales del regimiento acampado cerca.",
 "La urgencia tiene motivo: la propiedad está vinculada a la línea masculina y, al morir el señor Bennet, pasará a su primo, el señor Collins. Sin dote importante, las chicas quedarían casi en la calle. Por eso, cuando Charles Bingley alquila la finca vecina de Netherfield, la señora Bennet lo considera propiedad de una de sus hijas antes incluso de conocerlo.",
 "En el baile de Meryton, Bingley baila dos veces con Jane y todo el pueblo da por hecho el romance. Su amigo Fitzwilliam Darcy, dueño de una gran fortuna y de la mansión de Pemberley, en cambio, no baila con nadie fuera de su grupo y, cuando Bingley le sugiere que baile con Elizabeth, responde que no es lo bastante guapa para tentarlo y que no está de humor para dar importancia a muchachas despreciadas por otros. Elizabeth lo oye todo y convierte el desprecio en broma, pero la herida queda.",
@@ -143,6 +151,13 @@ const DIALOGO_ORGULLO = [
 let catalogo=null, ficha=null, libro=null, capituloActual=1, nivel='30s';
 let tamLetra=parseFloat(localStorage.getItem('lector-letra')||'1.05');
 const $=id=>document.getElementById(id);
+function pintarTema(){$('tema').textContent=document.documentElement.classList.contains('oscuro')?'☀️':'🌙';}
+$('tema').onclick=()=>{
+  const oscuro=document.documentElement.classList.toggle('oscuro');
+  localStorage.setItem('lector-tema',oscuro?'oscuro':'claro');
+  pintarTema();
+};
+pintarTema();
 const VISTAS=['biblioteca','resumen','leer','wiki','dialogos'];
 
 function mostrar(vista){
