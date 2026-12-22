@@ -33,6 +33,7 @@ select,input[type=range]{font:inherit}
 #rsvp .guia{color:#999;font-size:.85rem;margin-bottom:1rem}
 .oculto{display:none}
 small{color:var(--suave)}
+code{overflow-wrap:anywhere}
 a{color:var(--acento)}
 </style>
 </head>
@@ -66,7 +67,7 @@ a{color:var(--acento)}
         <input type="file" id="fichero-zip" accept=".zip,application/zip" class="oculto">
       </div>
       <h3>🤖 IA local (Ollama en tu Legion)</h3>
-      <p><small>Conecta con el Ollama de tu casa para generar el resumen sin desenlace y los personajes de tus libros importados. La página es HTTPS: el navegador puede bloquear la llamada a un servicio HTTP local; si pasa, abre el lector en local o sirve Ollama por HTTPS. Ollama debe aceptar el origen: arráncalo con <code>OLLAMA_ORIGINS=https://javacasm.github.io ollama serve</code>.</small></p>
+      <p><small>Conecta con el Ollama de tu casa para generar el resumen sin desenlace y los personajes de tus libros importados. Desde el propio Legion, <code>http://localhost:11434</code> cuenta como origen seguro en Firefox y Chrome, así que no debería bloquearlo el contenido mixto; lo que sí hay que permitir es el origen de esta página en Ollama (CORS). Si Ollama va como servicio en Linux Mint: <code>sudo systemctl edit ollama</code>, añade <code>[Service]</code> y <code>Environment="OLLAMA_ORIGINS=https://javacasm.github.io"</code>, y luego <code>sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart ollama</code>. Si lo arrancas a mano: <code>OLLAMA_ORIGINS=https://javacasm.github.io ollama serve</code>. Desde el móvil, «localhost» sería el propio móvil: ahí haría falta la dirección del Legion en tu red y servir Ollama por HTTPS o abrir el lector en local.</small></p>
       <div class="controles">
         <input id="ollama-url" size="26" aria-label="Dirección de Ollama">
         <input id="ollama-modelo" size="14" aria-label="Modelo">
@@ -208,7 +209,7 @@ function resumenes(){
   return r;
 }
 function mostrarResumen(){
-  $('resumen-texto').innerHTML=resumenes()[nivel].map(p=>`<p>${p}</p>`).join('');
+  $('resumen-texto').innerHTML=resumenes()[nivel].map(p=>`<p>${esc(p)}</p>`).join('');
 }
 document.querySelectorAll('#niveles button[data-nivel]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#niveles button[data-nivel]').forEach(x=>x.classList.remove('activo'));
@@ -527,24 +528,35 @@ $('fichero-carpeta').onchange=e=>importarFicheros(e.target.files);
 /* Exportar / importar la biblioteca propia en ZIP con JSON */
 const tablaCrc=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 function crc32(bytes){let c=0xFFFFFFFF;for(const b of bytes)c=tablaCrc[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
-function crearZip(ficheros){
+async function comprimir(bytes){
+  if(!window.CompressionStream)return null;
+  try{
+    const flujo=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(flujo).arrayBuffer());
+  }catch(e){return null;}
+}
+async function crearZip(ficheros){
   const enc=new TextEncoder(), partes=[], central=[];
   let desplazamiento=0;
-  ficheros.forEach(({nombre,contenido})=>{
+  for(const {nombre,contenido} of ficheros){
     const nombreB=enc.encode(nombre), datos=enc.encode(contenido), crc=crc32(datos);
+    const comprimidos=await comprimir(datos);
+    const metodo=comprimidos&&comprimidos.length<datos.length?8:0;
+    const guardados=metodo===8?comprimidos:datos;
     const cab=new DataView(new ArrayBuffer(30));
     cab.setUint32(0,0x04034b50,true); cab.setUint16(4,20,true); cab.setUint16(6,0x0800,true);
-    cab.setUint32(14,crc,true); cab.setUint32(18,datos.length,true); cab.setUint32(22,datos.length,true);
+    cab.setUint16(8,metodo,true);
+    cab.setUint32(14,crc,true); cab.setUint32(18,guardados.length,true); cab.setUint32(22,datos.length,true);
     cab.setUint16(26,nombreB.length,true);
-    partes.push(new Uint8Array(cab.buffer),nombreB,datos);
+    partes.push(new Uint8Array(cab.buffer),nombreB,guardados);
     const cen=new DataView(new ArrayBuffer(46));
     cen.setUint32(0,0x02014b50,true); cen.setUint16(4,20,true); cen.setUint16(6,20,true);
-    cen.setUint16(8,0x0800,true); cen.setUint32(16,crc,true);
-    cen.setUint32(20,datos.length,true); cen.setUint32(24,datos.length,true);
+    cen.setUint16(8,0x0800,true); cen.setUint16(10,metodo,true); cen.setUint32(16,crc,true);
+    cen.setUint32(20,guardados.length,true); cen.setUint32(24,datos.length,true);
     cen.setUint16(28,nombreB.length,true); cen.setUint32(42,desplazamiento,true);
     central.push(new Uint8Array(cen.buffer),nombreB);
-    desplazamiento+=30+nombreB.length+datos.length;
-  });
+    desplazamiento+=30+nombreB.length+guardados.length;
+  }
   const tamCentral=central.reduce((a,c)=>a+c.length,0);
   const fin=new DataView(new ArrayBuffer(22));
   fin.setUint32(0,0x06054b50,true);
@@ -563,7 +575,7 @@ $('exportar-zip').onclick=async()=>{
     'en el mismo formato que usa el lector (github.com/javacasm/lector-ebook-ia).\n'+
     'Se puede volver a importar con el botón «Importar ZIP».\n'});
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(crearZip(ficheros));
+  a.href=URL.createObjectURL(await crearZip(ficheros));
   a.download='mi-biblioteca-lector.zip'; a.click();
   URL.revokeObjectURL(a.href);
   $('import-estado').textContent='Biblioteca exportada: '+guardados.length+' libro(s) en mi-biblioteca-lector.zip.';
@@ -597,40 +609,71 @@ $('ollama-url').value=localStorage.getItem('lector-ollama-url')||'http://localho
 $('ollama-modelo').value=localStorage.getItem('lector-ollama-modelo')||'qwen3:8b';
 $('ollama-url').onchange=e=>localStorage.setItem('lector-ollama-url',e.target.value);
 $('ollama-modelo').onchange=e=>localStorage.setItem('lector-ollama-modelo',e.target.value);
+async function fetchConLimite(url,opciones,ms){
+  const control=new AbortController();
+  const temporizador=setTimeout(()=>control.abort(),ms);
+  try{return await fetch(url,{...opciones,signal:control.signal});}
+  catch(e){
+    if(e.name==='AbortError')throw new Error('sin respuesta en '+Math.round(ms/1000)+' s');
+    throw e;
+  }finally{clearTimeout(temporizador);}
+}
 $('ollama-probar').onclick=async()=>{
   $('ollama-estado').textContent='Conectando con '+ollamaUrl()+'…';
   try{
-    const r=await fetch(ollamaUrl()+'/api/tags');
+    const r=await fetchConLimite(ollamaUrl()+'/api/tags',{},8000);
     if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json();
     const modelos=(d.models||[]).map(m=>m.name);
     $('ollama-estado').textContent='✅ Ollama responde. Modelos: '+(modelos.join(', ')||'ninguno')+
       (modelos.includes(ollamaModelo())?'':' · ojo: «'+ollamaModelo()+'» no está en la lista');
   }catch(err){
-    $('ollama-estado').textContent='❌ No se pudo conectar ('+err.message+'). Revisa que Ollama esté en marcha, '+
-      'que acepte el origen (OLLAMA_ORIGINS) y el bloqueo de contenido mixto HTTPS→HTTP.';
+    $('ollama-estado').textContent='❌ No se pudo conectar ('+err.message+'). Revisa que Ollama esté en marcha en esa dirección '+
+      'y que acepte el origen de esta página (OLLAMA_ORIGINS=https://javacasm.github.io).';
   }
 };
+const ESQUEMA_FICHA={type:'object',properties:{
+  gancho:{type:'string'},resumen30:{type:'string'},
+  resumen2:{type:'array',items:{type:'string'},minItems:3,maxItems:3},
+  personajes:{type:'array',maxItems:10,items:{type:'array',items:{type:'string'},minItems:2,maxItems:2}}},
+  required:['gancho','resumen30','resumen2','personajes'],additionalProperties:false};
 async function ollamaGenerar(prompt){
-  const r=await fetch(ollamaUrl()+'/api/generate',{method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({model:ollamaModelo(),prompt,stream:false,options:{num_ctx:16384}})});
+  const cuerpo={model:ollamaModelo(),prompt,stream:false,format:ESQUEMA_FICHA,
+    options:{num_ctx:16384,num_predict:1200,temperature:0.2}};
+  // qwen3 y similares piensan antes de responder: aquí solo alarga y ensucia el JSON
+  if(/qwen3|deepseek-r1|gpt-oss/i.test(ollamaModelo()))cuerpo.think=false;
+  const r=await fetchConLimite(ollamaUrl()+'/api/generate',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo)},300000);
   if(!r.ok)throw new Error('HTTP '+r.status);
   return (await r.json()).response.trim();
+}
+// Muestra anti-spoiler y que quepa en el contexto: como mucho ~6.000 palabras
+// y nunca más del 35 % del libro, cortando por párrafos (un EPUB de un solo
+// capítulo enorme no debe mandar el libro entero, desenlace incluido).
+function muestraDeLibro(datos){
+  const total=datos.capitulos.reduce((a,c)=>a+c.parrafos.join(' ').split(/\s+/).filter(Boolean).length,0);
+  const limite=Math.min(6000,Math.max(800,Math.floor(total*0.35)));
+  let texto='',palabras=0;
+  for(const cap of datos.capitulos){
+    if(palabras>=limite)break;
+    texto+='\n\n['+cap.titulo+']';
+    for(const parrafo of cap.parrafos){
+      const suyas=parrafo.split(/\s+/).filter(Boolean);
+      if(palabras+suyas.length>limite){
+        texto+='\n'+suyas.slice(0,limite-palabras).join(' ');
+        palabras=limite;break;
+      }
+      texto+='\n'+parrafo;palabras+=suyas.length;
+    }
+  }
+  return {texto,palabras,total};
 }
 $('generar-ia').onclick=async()=>{
   if(!ficha||!ficha.importado)return;
   const datos=librosImportados[ficha.slug];
   const boton=$('generar-ia'); boton.disabled=true;
   try{
-    // Muestra sin desenlace: primeros capítulos hasta ~12.000 palabras
-    let muestra='', palabras=0;
-    for(const cap of datos.capitulos){
-      const texto=cap.parrafos.join('\n');
-      muestra+='\n\n['+cap.titulo+']\n'+texto;
-      palabras+=texto.split(/\s+/).length;
-      if(palabras>12000)break;
-    }
+    const muestra=muestraDeLibro(datos).texto;
     $('ia-estado').textContent='🤖 Tu IA local está leyendo el principio del libro… puede tardar un minuto.';
     const respuesta=await ollamaGenerar(
       'Eres el ayudante de un lector de ebooks. A partir del principio de este libro, responde SOLO con un JSON válido, sin markdown, con esta forma exacta:\n'+
@@ -638,10 +681,14 @@ $('generar-ia').onclick=async()=>{
       'El resumen de 2 minutos: unas 300 palabras en 3 párrafos. Personajes: los principales que aparecen en el fragmento, máximo 10. Nada de spoilers ni del final: solo lo que se sabe en este fragmento.\n\n'+
       'Libro: «'+datos.titulo+'», de '+datos.autor+'.\nFragmento:'+muestra);
     const json=JSON.parse(respuesta.slice(respuesta.indexOf('{'),respuesta.lastIndexOf('}')+1));
-    ficha.gancho=json.gancho||ficha.gancho;
-    ficha.resumen30=json.resumen30||ficha.resumen30;
-    ficha.resumen2=json.resumen2||ficha.resumen2;
-    ficha.personajes=json.personajes||ficha.personajes;
+    if(typeof json.gancho==='string'&&json.gancho.trim())ficha.gancho=json.gancho.trim();
+    if(typeof json.resumen30==='string'&&json.resumen30.trim())ficha.resumen30=json.resumen30.trim();
+    const parrafos=Array.isArray(json.resumen2)?json.resumen2.filter(x=>typeof x==='string'&&x.trim()):[];
+    if(parrafos.length)ficha.resumen2=parrafos;
+    const personajes=Array.isArray(json.personajes)?json.personajes
+      .filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string')
+      .map(x=>[x[0].trim(),x[1].trim()]).filter(x=>x[0]):[];
+    if(personajes.length)ficha.personajes=personajes;
     await bdGuardar({slug:ficha.slug,ficha,datos}).catch(()=>{});
     const tarjeta=document.querySelector('.tarjeta.libro[data-slug="'+ficha.slug+'"] p');
     if(tarjeta)tarjeta.textContent=ficha.gancho;
