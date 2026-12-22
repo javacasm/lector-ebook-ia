@@ -60,6 +60,19 @@ a{color:var(--acento)}
         <input type="file" id="fichero-carpeta" webkitdirectory class="oculto">
       </div>
       <p id="import-estado"><small>Los EPUB con DRM (Adobe, Kindle, Apple) no se pueden abrir fuera de sus aplicaciones.</small></p>
+      <div class="controles">
+        <button id="exportar-zip">⬇ Exportar mi biblioteca (ZIP)</button>
+        <button id="importar-zip-btn">⬆ Importar ZIP</button>
+        <input type="file" id="fichero-zip" accept=".zip,application/zip" class="oculto">
+      </div>
+      <h3>🤖 IA local (Ollama en tu Legion)</h3>
+      <p><small>Conecta con el Ollama de tu casa para generar el resumen sin desenlace y los personajes de tus libros importados. La página es HTTPS: el navegador puede bloquear la llamada a un servicio HTTP local; si pasa, abre el lector en local o sirve Ollama por HTTPS. Ollama debe aceptar el origen: arráncalo con <code>OLLAMA_ORIGINS=https://javacasm.github.io ollama serve</code>.</small></p>
+      <div class="controles">
+        <input id="ollama-url" size="26" aria-label="Dirección de Ollama">
+        <input id="ollama-modelo" size="14" aria-label="Modelo">
+        <button id="ollama-probar">Probar conexión</button>
+      </div>
+      <p id="ollama-estado"><small>Sin conectar.</small></p>
       <div id="importados"></div>
     </div>
     <div id="catalogo"><p>Cargando la biblioteca…</p></div>
@@ -76,7 +89,9 @@ a{color:var(--acento)}
       </div>
       <div id="resumen-texto"></div>
       <p id="enlaces"></p>
-      <p><small>Resúmenes sin desenlace, preparados para esta prueba. En el lector definitivo los generará la IA local en casa.</small></p>
+      <div class="controles"><button id="generar-ia" class="oculto">🤖 Generar resumen y personajes con mi IA local</button></div>
+      <p id="ia-estado"></p>
+      <p><small>Resúmenes sin desenlace. En los libros de la biblioteca están preparados para la prueba; en los tuyos los genera tu IA local.</small></p>
     </div>
   </section>
 
@@ -283,6 +298,8 @@ async function abrirLibro(f){
     if(capituloActual<1||capituloActual>libro.capitulos.length)capituloActual=1;
     const palabras=libro.capitulos.reduce((s,c)=>s+c.parrafos.join(' ').split(/\s+/).length,0);
     $('ficha').innerHTML=`<b>${esc(f.titulo)}</b>, de ${esc(f.autor)}. ${esc(f.gancho)}<br><small>${libro.capitulos.length} capítulos · unas ${palabras.toLocaleString('es-ES')} palabras · ${f.importado?'tu EPUB, sin salir de tu dispositivo':'texto en dominio público de <a href="'+libro.fuente_url+'">Wikisource</a>'}</small>`;
+    $('generar-ia').classList.toggle('oculto',!f.importado);
+    $('ia-estado').textContent='';
     mostrarCapitulo();
     mostrar('resumen');
   }catch(e){
@@ -505,6 +522,136 @@ $('elegir-carpeta').onclick=async()=>{
   }
 };
 $('fichero-carpeta').onchange=e=>importarFicheros(e.target.files);
+
+
+/* Exportar / importar la biblioteca propia en ZIP con JSON */
+const tablaCrc=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(bytes){let c=0xFFFFFFFF;for(const b of bytes)c=tablaCrc[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function crearZip(ficheros){
+  const enc=new TextEncoder(), partes=[], central=[];
+  let desplazamiento=0;
+  ficheros.forEach(({nombre,contenido})=>{
+    const nombreB=enc.encode(nombre), datos=enc.encode(contenido), crc=crc32(datos);
+    const cab=new DataView(new ArrayBuffer(30));
+    cab.setUint32(0,0x04034b50,true); cab.setUint16(4,20,true); cab.setUint16(6,0x0800,true);
+    cab.setUint32(14,crc,true); cab.setUint32(18,datos.length,true); cab.setUint32(22,datos.length,true);
+    cab.setUint16(26,nombreB.length,true);
+    partes.push(new Uint8Array(cab.buffer),nombreB,datos);
+    const cen=new DataView(new ArrayBuffer(46));
+    cen.setUint32(0,0x02014b50,true); cen.setUint16(4,20,true); cen.setUint16(6,20,true);
+    cen.setUint16(8,0x0800,true); cen.setUint32(16,crc,true);
+    cen.setUint32(20,datos.length,true); cen.setUint32(24,datos.length,true);
+    cen.setUint16(28,nombreB.length,true); cen.setUint32(42,desplazamiento,true);
+    central.push(new Uint8Array(cen.buffer),nombreB);
+    desplazamiento+=30+nombreB.length+datos.length;
+  });
+  const tamCentral=central.reduce((a,c)=>a+c.length,0);
+  const fin=new DataView(new ArrayBuffer(22));
+  fin.setUint32(0,0x06054b50,true);
+  fin.setUint16(8,ficheros.length,true); fin.setUint16(10,ficheros.length,true);
+  fin.setUint32(12,tamCentral,true); fin.setUint32(16,desplazamiento,true);
+  return new Blob([...partes,...central,new Uint8Array(fin.buffer)],{type:'application/zip'});
+}
+$('exportar-zip').onclick=async()=>{
+  const guardados=await bdTodos().catch(()=>[]);
+  if(!guardados.length){$('import-estado').textContent='Tu biblioteca está vacía: importa primero un EPUB.';return;}
+  const ficheros=[{nombre:'catalogo.json',contenido:JSON.stringify({libros:guardados.map(g=>g.ficha)},null,1)}];
+  guardados.forEach(g=>ficheros.push({nombre:'datos/'+g.slug+'.json',
+    contenido:JSON.stringify({titulo:g.datos.titulo,autor:g.datos.autor,capitulos:g.datos.capitulos})}));
+  ficheros.push({nombre:'LEEME.md',contenido:'# Biblioteca exportada del lector de ebooks con IA\n\n'+
+    'catalogo.json con las fichas y datos/<slug>.json con los capítulos de cada libro, '+
+    'en el mismo formato que usa el lector (github.com/javacasm/lector-ebook-ia).\n'+
+    'Se puede volver a importar con el botón «Importar ZIP».\n'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(crearZip(ficheros));
+  a.download='mi-biblioteca-lector.zip'; a.click();
+  URL.revokeObjectURL(a.href);
+  $('import-estado').textContent='Biblioteca exportada: '+guardados.length+' libro(s) en mi-biblioteca-lector.zip.';
+};
+$('importar-zip-btn').onclick=()=>$('fichero-zip').click();
+$('fichero-zip').onchange=async e=>{
+  const fichero=e.target.files[0]; if(!fichero)return;
+  try{
+    const zip=await leerZip(await fichero.arrayBuffer());
+    const catalogoTexto=await zip.texto('catalogo.json');
+    if(!catalogoTexto)throw new Error('el ZIP no trae catalogo.json');
+    let cargados=0;
+    for(const ficha of JSON.parse(catalogoTexto).libros){
+      if(librosImportados[ficha.slug])continue;
+      const datosTexto=await zip.texto('datos/'+ficha.slug+'.json');
+      if(!datosTexto)continue;
+      const datos=JSON.parse(datosTexto);
+      ficha.importado=true;
+      registrarImportado(ficha,datos);
+      await bdGuardar({slug:ficha.slug,ficha,datos}).catch(()=>{});
+      cargados++;
+    }
+    $('import-estado').textContent=cargados?cargados+' libro(s) importados desde el ZIP.':'Nada nuevo en ese ZIP.';
+  }catch(err){$('import-estado').textContent='No se pudo importar el ZIP: '+err.message;}
+};
+
+/* IA local con Ollama */
+const ollamaUrl=()=>($('ollama-url').value||'http://localhost:11434').replace(/\/+$/,'');
+const ollamaModelo=()=>$('ollama-modelo').value||'qwen3:8b';
+$('ollama-url').value=localStorage.getItem('lector-ollama-url')||'http://localhost:11434';
+$('ollama-modelo').value=localStorage.getItem('lector-ollama-modelo')||'qwen3:8b';
+$('ollama-url').onchange=e=>localStorage.setItem('lector-ollama-url',e.target.value);
+$('ollama-modelo').onchange=e=>localStorage.setItem('lector-ollama-modelo',e.target.value);
+$('ollama-probar').onclick=async()=>{
+  $('ollama-estado').textContent='Conectando con '+ollamaUrl()+'…';
+  try{
+    const r=await fetch(ollamaUrl()+'/api/tags');
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    const modelos=(d.models||[]).map(m=>m.name);
+    $('ollama-estado').textContent='✅ Ollama responde. Modelos: '+(modelos.join(', ')||'ninguno')+
+      (modelos.includes(ollamaModelo())?'':' · ojo: «'+ollamaModelo()+'» no está en la lista');
+  }catch(err){
+    $('ollama-estado').textContent='❌ No se pudo conectar ('+err.message+'). Revisa que Ollama esté en marcha, '+
+      'que acepte el origen (OLLAMA_ORIGINS) y el bloqueo de contenido mixto HTTPS→HTTP.';
+  }
+};
+async function ollamaGenerar(prompt){
+  const r=await fetch(ollamaUrl()+'/api/generate',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:ollamaModelo(),prompt,stream:false,options:{num_ctx:16384}})});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return (await r.json()).response.trim();
+}
+$('generar-ia').onclick=async()=>{
+  if(!ficha||!ficha.importado)return;
+  const datos=librosImportados[ficha.slug];
+  const boton=$('generar-ia'); boton.disabled=true;
+  try{
+    // Muestra sin desenlace: primeros capítulos hasta ~12.000 palabras
+    let muestra='', palabras=0;
+    for(const cap of datos.capitulos){
+      const texto=cap.parrafos.join('\n');
+      muestra+='\n\n['+cap.titulo+']\n'+texto;
+      palabras+=texto.split(/\s+/).length;
+      if(palabras>12000)break;
+    }
+    $('ia-estado').textContent='🤖 Tu IA local está leyendo el principio del libro… puede tardar un minuto.';
+    const respuesta=await ollamaGenerar(
+      'Eres el ayudante de un lector de ebooks. A partir del principio de este libro, responde SOLO con un JSON válido, sin markdown, con esta forma exacta:\n'+
+      '{"gancho":"una frase que enganche, sin desenlace","resumen30":"de qué va en unas 75 palabras, sin desenlace","resumen2":["párrafo 1","párrafo 2","párrafo 3"],"personajes":[["Nombre","quién es, sin revelar giros"],...]}\n'+
+      'El resumen de 2 minutos: unas 300 palabras en 3 párrafos. Personajes: los principales que aparecen en el fragmento, máximo 10. Nada de spoilers ni del final: solo lo que se sabe en este fragmento.\n\n'+
+      'Libro: «'+datos.titulo+'», de '+datos.autor+'.\nFragmento:'+muestra);
+    const json=JSON.parse(respuesta.slice(respuesta.indexOf('{'),respuesta.lastIndexOf('}')+1));
+    ficha.gancho=json.gancho||ficha.gancho;
+    ficha.resumen30=json.resumen30||ficha.resumen30;
+    ficha.resumen2=json.resumen2||ficha.resumen2;
+    ficha.personajes=json.personajes||ficha.personajes;
+    await bdGuardar({slug:ficha.slug,ficha,datos}).catch(()=>{});
+    const tarjeta=document.querySelector('.tarjeta.libro[data-slug="'+ficha.slug+'"] p');
+    if(tarjeta)tarjeta.textContent=ficha.gancho;
+    mostrarResumen();
+    $('personajes').innerHTML=ficha.personajes.map(([n,d])=>'<div class="personaje"><b>'+esc(n)+'</b><br>'+esc(d)+'</div>').join('');
+    $('ia-estado').textContent='✅ Resumen y personajes generados por tu IA local y guardados en tu biblioteca.';
+  }catch(err){
+    $('ia-estado').textContent='❌ La IA local no respondió ('+err.message+'). Prueba primero «Probar conexión» en la biblioteca.';
+  }finally{boton.disabled=false;}
+};
 
 /* Lectura rápida RSVP */
 let rsvp={palabras:[],i:0,timer:null,pausado:false};
