@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.23 — 10 obras libres</title>
+<title>Lector de prueba v0.3.24 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="Icono%20192.png">
 <link rel="apple-touch-icon" href="Icono%20192.png">
 <style>
-:root{--fondo:#f7f3ea;--tinta:#26221c;--acento:#7a4a21;--tarjeta:#fffdf7;--borde:#e3d9c6;--suave:#6b6355}
+:root{--letra:1.05rem;--fondo:#f7f3ea;--tinta:#26221c;--acento:#7a4a21;--tarjeta:#fffdf7;--borde:#e3d9c6;--suave:#6b6355}
 html.oscuro{--fondo:#171512;--tinta:#e8e0d0;--acento:#d9a45b;--tarjeta:#221f1a;--borde:#3a352c;--suave:#a89c86}
 html.oscuro button.activo{color:#171512}
 select,input{background:var(--tarjeta);color:var(--tinta);border:1px solid var(--borde);border-radius:999px;padding:.45rem .6rem;max-width:100%}
@@ -37,7 +37,9 @@ main{max-width:44rem;margin:0 auto;padding:0 1rem 4rem}
 .libro{cursor:pointer}
 .libro h2{margin:.1rem 0;font-size:1.25rem}
 .libro .autor{color:var(--suave)}
-#texto p{line-height:1.65;margin:.9em 0;text-align:justify}
+#texto{font-size:var(--letra)}
+#texto p,#resumen-texto p{line-height:1.65;margin:.9em 0;text-align:justify}
+#resumen-texto,#dialogo-texto,#personajes{font-size:var(--letra)}
 .controles{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin:.6rem 0}
 select,input[type=range]{font:inherit}
 .personaje{border-top:1px solid var(--borde);padding:.6rem 0}
@@ -45,7 +47,7 @@ select,input[type=range]{font:inherit}
 .dialogo p{margin:.5em 0;line-height:1.55}
 .dialogo .quien{font-variant:small-caps;color:var(--acento);font-weight:bold}
 #rsvp{position:fixed;inset:0;background:var(--fondo);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;padding:1rem}
-#rsvp .palabra{font-size:min(2.6rem,12vw);min-height:4rem;text-align:center;width:100%;white-space:nowrap;overflow:hidden}
+#rsvp .palabra{font-family:Georgia,'Times New Roman',serif;font-size:min(calc(var(--letra)*2.4),12vw);min-height:4rem;text-align:center;width:100%;white-space:nowrap;overflow:hidden}
 #rsvp .guia{color:#999;font-size:.85rem;margin-bottom:1rem}
 .oculto{display:none}
 small{color:var(--suave)}
@@ -54,7 +56,7 @@ a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.23</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.24</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
 <nav id="nav" class="oculto">
   <button data-vista="resumen" class="activo">Resumen</button>
   <button data-vista="leer">Leer</button>
@@ -63,6 +65,10 @@ a{color:var(--acento)}
   <select id="selector-libro" aria-label="Seleccionar libro"></select>
   <button id="volver">📚 Biblioteca</button>
 </nav>
+<div id="controles-generales" class="controles oculto" style="padding:0 1rem">
+  <span class="grupo-voz"><button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button></span>
+  <span class="grupo-voz"><button class="voz-lenta" title="Voz más lenta">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Voz más rápida">🐇</button></span>
+</div>
 <main>
   <section id="vista-biblioteca">
     <p>Diez obras libres, en dominio público, para probar el lector: resumen sin desenlace, lectura, escucha, lectura rápida y personajes.</p>
@@ -103,7 +109,7 @@ a{color:var(--acento)}
         <button data-nivel="30s" class="activo">30 segundos</button>
         <button data-nivel="2m">2 minutos</button>
         <button data-nivel="10m" id="nivel-10m">10 minutos</button>
-        <span class="grupo-voz"><button id="escuchar-resumen">🔊 Escuchar</button><button class="voz-lenta" title="Más lento">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Más rápido">🐇</button></span>
+        <button id="escuchar-resumen">🔊 Escuchar</button>
       </div>
       <div id="resumen-texto"></div>
       <p id="enlaces"></p>
@@ -120,10 +126,8 @@ a{color:var(--acento)}
       <button id="siguiente">Siguiente →</button>
     </div>
     <div class="controles">
-      <span class="grupo-voz"><button id="escuchar-capitulo">🔊 Escuchar</button><button class="voz-lenta" title="Más lento">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Más rápido">🐇</button></span>
+      <button id="escuchar-capitulo">🔊 Escuchar</button>
       <button id="abrir-rsvp">⚡ Lectura rápida</button>
-      <button id="letra-menos">A−</button>
-      <button id="letra-mas">A+</button>
     </div>
     <div class="tarjeta" id="texto"><p>Cargando el libro…</p></div>
   </section>
@@ -156,7 +160,7 @@ a{color:var(--acento)}
   <div class="controles">
     <button id="rsvp-atras">↩ Frase anterior</button>
     <button id="rsvp-pausa">Pausar</button>
-    <button id="rsvp-cerrar">Salir</button>
+    <button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button><button class="tema-rsvp" title="Modo oscuro / claro">🌙</button><button id="rsvp-cerrar">Salir</button>
   </div>
 </div>
 
@@ -196,6 +200,8 @@ const DIALOGO_ORGULLO = [
 let catalogo=null, ficha=null, libro=null, capituloActual=1, nivel=localStorage.getItem('lector-nivel')||'30s';
 let vistaActual='biblioteca';
 let tamLetra=parseFloat(localStorage.getItem('lector-letra')||'1.05');
+function aplicarLetra(){document.documentElement.style.setProperty('--letra',tamLetra+'rem');}
+aplicarLetra();
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function pintarTema(){$('tema').textContent=document.documentElement.classList.contains('oscuro')?'☀️':'🌙';}
@@ -212,7 +218,7 @@ function mostrar(vista){
   if(ficha)localStorage.setItem('lector-ultimo',JSON.stringify({slug:ficha.slug,vista}));
   VISTAS.forEach(v=>$('vista-'+v).classList.toggle('oculto',v!==vista));
   document.querySelectorAll('#nav button[data-vista]').forEach(b=>b.classList.toggle('activo',b.dataset.vista===vista));
-  speechSynthesis.cancel();
+  if('speechSynthesis' in window)speechSynthesis.cancel(); pararVoz();
   window.scrollTo(0,0);
   if(vista==='leer'&&ficha)restaurarPuntoLectura();
 }
@@ -243,7 +249,7 @@ document.querySelectorAll('#nav button[data-vista]').forEach(b=>b.onclick=()=>mo
 $('volver').onclick=()=>{
   localStorage.removeItem('lector-ultimo');
   ficha=null;
-  $('nav').classList.add('oculto');
+  $('nav').classList.add('oculto'); $('controles-generales').classList.add('oculto');
   $('cabecera').textContent='Lector de prueba';
   $('progreso').textContent='';
   mostrar('biblioteca');
@@ -263,80 +269,117 @@ document.querySelectorAll('#niveles button[data-nivel]').forEach(b=>b.onclick=()
 });
 
 let velocidadVoz=parseFloat(localStorage.getItem('lector-voz-velocidad')||'1');
-let hablando=false;
+let hablando=false, colaVoz=[], indiceVoz=0, botonVoz=null, tonosVoz=null;
 function pintarVelocidadVoz(){
   document.querySelectorAll('.voz-velocidad').forEach(e=>e.textContent='×'+velocidadVoz.toFixed(1).replace('.',','));
 }
-document.querySelectorAll('.voz-lenta').forEach(b=>b.onclick=()=>{velocidadVoz=Math.max(0.6,Math.round((velocidadVoz-0.1)*10)/10);localStorage.setItem('lector-voz-velocidad',velocidadVoz);pintarVelocidadVoz();});
-document.querySelectorAll('.voz-rapida').forEach(b=>b.onclick=()=>{velocidadVoz=Math.min(2,Math.round((velocidadVoz+0.1)*10)/10);localStorage.setItem('lector-voz-velocidad',velocidadVoz);pintarVelocidadVoz();});
+function cambiarVelocidadVoz(delta){
+  velocidadVoz=Math.min(3,Math.max(0.6,Math.round((velocidadVoz+delta)*10)/10));
+  localStorage.setItem('lector-voz-velocidad',velocidadVoz);
+  pintarVelocidadVoz();
+  if(hablando){ // parar, cambiar velocidad y seguir desde el trozo actual
+    speechSynthesis.cancel();
+    setTimeout(()=>reproducirCola(indiceVoz),60);
+  }
+}
+document.querySelectorAll('.voz-lenta').forEach(b=>b.onclick=()=>cambiarVelocidadVoz(-0.1));
+document.querySelectorAll('.voz-rapida').forEach(b=>b.onclick=()=>cambiarVelocidadVoz(0.1));
 pintarVelocidadVoz();
-function hablar(texto,boton){
-  if(hablando){speechSynthesis.cancel();hablando=false;if(boton)boton.textContent=boton.dataset.texto;return;}
-  speechSynthesis.cancel();
-  const voz=speechSynthesis.getVoices().find(v=>v.lang.startsWith('es'));
-  // Trocear por párrafos y frases completas: cada trozo termina en punto
-  // (o en ; o , si una frase es larguísima), nunca a mitad de frase.
-  const parrafos=Array.isArray(texto)?texto:[texto];
-  const cola=[];
-  parrafos.forEach(parrafo=>{
-    const frases=parrafo.match(/[^.!?…]+[.!?…]+["»”)]*|[^.!?…]+$/g)||[parrafo];
-    let actual='';
-    const empujar=()=>{if(actual.trim())cola.push(actual.trim());actual='';};
-    frases.forEach(frase=>{
-      frase=frase.trim();
-      if(!frase)return;
-      if(frase.length>700){
-        empujar();
-        // Frase enorme: cortar solo en ; : , o — , nunca a mitad de palabra
-        let resto=frase;
-        while(resto.length>700){
-          let corte=-1;
-          ['; ',': ',', ',' — '].forEach(sep=>{
-            const i=resto.lastIndexOf(sep,700);
-            if(i>corte)corte=i+sep.trimEnd().length;
-          });
-          if(corte<200)break;
-          cola.push(resto.slice(0,corte).trim());
-          resto=resto.slice(corte).trim();
-        }
-        actual=resto;
-      }else if(actual&&actual.length+frase.length>450){
-        empujar(); actual=frase;
-      }else{
-        actual=actual?actual+' '+frase:frase;
-      }
-    });
-    empujar();
-  });
+function pararVoz(){
+  hablando=false; colaVoz=[]; indiceVoz=0;
+  if(botonVoz&&botonVoz.dataset.texto)botonVoz.textContent=botonVoz.dataset.texto;
+  botonVoz=null;
+}
+function reproducirCola(desde){
+  if(!('speechSynthesis' in window))return;
+  const voces=speechSynthesis.getVoices();
+  const voz=voces.find(v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith('es'));
   hablando=true;
-  if(boton){boton.dataset.texto=boton.textContent;boton.textContent='⏳ Preparando…';}
-  cola.forEach((t,i)=>{
-    const u=new SpeechSynthesisUtterance(t);
+  for(let i=desde;i<colaVoz.length;i++){
+    const trozo=colaVoz[i];
+    const texto=typeof trozo==='string'?trozo:trozo.texto;
+    const u=new SpeechSynthesisUtterance(texto);
     u.lang='es-ES'; u.rate=velocidadVoz;
+    if(tonosVoz&&trozo.quien)u.pitch=tonosVoz[trozo.quien]||1;
     if(voz)u.voice=voz;
-    if(i===0)u.onstart=()=>{if(boton)boton.textContent='⏹ Parar';};
-    if(i===cola.length-1)u.onend=()=>{hablando=false;if(boton)boton.textContent=boton.dataset.texto;};
+    u.onstart=()=>{indiceVoz=i;if(botonVoz)botonVoz.textContent='⏹ Parar';};
+    u.onerror=e=>{
+      if(e.error==='interrupted'||e.error==='canceled')return;
+      if(botonVoz)botonVoz.textContent='⚠️ Sin voz: toca para reintentar';
+      pararVoz();
+    };
+    if(i===colaVoz.length-1)u.onend=()=>pararVoz();
     speechSynthesis.speak(u);
-  });
+  }
+  if(speechSynthesis.paused)speechSynthesis.resume();
+}
+function hablar(texto,boton){
+  if(hablando){speechSynthesis.cancel();pararVoz();return;}
+  if(!('speechSynthesis' in window)){
+    if(boton)boton.textContent='⚠️ Este navegador no tiene voz';
+    return;
+  }
+  botonVoz=boton||null; tonosVoz=null;
+  if(boton){boton.dataset.texto=boton.textContent;boton.textContent='⏳ Preparando…';}
+  try{
+    const parrafos=Array.isArray(texto)?texto:[texto];
+    colaVoz=[];
+    parrafos.forEach(parrafo=>{
+      const frases=parrafo.match(/[^.!?…]+[.!?…]+["»”)]*|[^.!?…]+$/g)||[parrafo];
+      let actual='';
+      const empujar=()=>{if(actual.trim())colaVoz.push(actual.trim());actual='';};
+      frases.forEach(frase=>{
+        frase=frase.trim();
+        if(!frase)return;
+        if(frase.length>700){
+          empujar();
+          let resto=frase;
+          while(resto.length>700){
+            let corte=-1;
+            ['; ',': ',', ',' — '].forEach(sep=>{
+              const i=resto.lastIndexOf(sep,700);
+              if(i>corte)corte=i+sep.trimEnd().length;
+            });
+            if(corte<200)break;
+            colaVoz.push(resto.slice(0,corte).trim());
+            resto=resto.slice(corte).trim();
+          }
+          actual=resto;
+        }else if(actual&&actual.length+frase.length>450){
+          empujar(); actual=frase;
+        }else{
+          actual=actual?actual+' '+frase:frase;
+        }
+      });
+      empujar();
+    });
+    indiceVoz=0;
+    reproducirCola(0);
+    // iOS a veces no dispara onstart: si en 1,5 s no suena, avisar en el botón
+    setTimeout(()=>{
+      if(hablando&&botonVoz&&botonVoz.textContent.startsWith('⏳'))
+        botonVoz.textContent='⏹ Parar';
+    },1500);
+  }catch(e){
+    if(boton)boton.textContent='⚠️ Error de voz: '+e.message;
+    pararVoz();
+  }
 }
 $('escuchar-resumen').onclick=e=>hablar(resumenes()[nivel],e.currentTarget);
-$('escuchar-dialogos').onclick=()=>{
-  speechSynthesis.cancel();
-  const voces=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es'));
-  const tonos={'Narrador':1,'Señora Bennet':1.35,'Señor Bennet':0.75};
-  DIALOGO_ORGULLO.forEach(([q,t])=>{
-    const u=new SpeechSynthesisUtterance(t);
-    u.lang='es-ES'; u.pitch=tonos[q]||1; u.rate=0.98*velocidadVoz;
-    if(voces.length)u.voice=voces[0];
-    speechSynthesis.speak(u);
-  });
+$('escuchar-dialogos').onclick=e=>{
+  if(hablando){speechSynthesis.cancel();pararVoz();return;}
+  botonVoz=e.currentTarget; botonVoz.dataset.texto=botonVoz.textContent;
+  botonVoz.textContent='⏳ Preparando…';
+  tonosVoz={'Narrador':1,'Señora Bennet':1.35,'Señor Bennet':0.75};
+  colaVoz=DIALOGO_ORGULLO.map(([quien,texto])=>({quien,texto}));
+  indiceVoz=0;
+  reproducirCola(0);
 };
 
 function mostrarCapitulo(conservarPunto){
   const cap=libro.capitulos[capituloActual-1];
   $('capitulo').value=capituloActual;
   $('texto').innerHTML=`<h2>${esc(cap.titulo)}</h2>`+cap.parrafos.map(p=>`<p>${esc(p)}</p>`).join('');
-  $('texto').style.fontSize=tamLetra+'rem';
   $('progreso').textContent=`${capituloActual} de ${libro.capitulos.length}`;
   localStorage.setItem('lector-cap-'+ficha.slug,capituloActual);
   if(conservarPunto)restaurarPuntoLectura();else window.scrollTo(0,0);
@@ -344,15 +387,16 @@ function mostrarCapitulo(conservarPunto){
 $('capitulo').onchange=e=>{capituloActual=parseInt(e.target.value,10);mostrarCapitulo();};
 $('anterior').onclick=()=>{if(capituloActual>1){capituloActual--;mostrarCapitulo();}};
 $('siguiente').onclick=()=>{if(libro&&capituloActual<libro.capitulos.length){capituloActual++;mostrarCapitulo();}};
-$('letra-mas').onclick=()=>{tamLetra=Math.min(1.5,tamLetra+0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo(true);};
-$('letra-menos').onclick=()=>{tamLetra=Math.max(0.85,tamLetra-0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo(true);};
+document.querySelectorAll('.letra-mas').forEach(b=>b.onclick=()=>{tamLetra=Math.min(2.2,Math.round((tamLetra+0.1)*100)/100);localStorage.setItem('lector-letra',tamLetra);aplicarLetra();if(vistaActual==='leer'&&libro)restaurarPuntoLectura();});
+document.querySelectorAll('.letra-menos').forEach(b=>b.onclick=()=>{tamLetra=Math.max(0.85,Math.round((tamLetra-0.1)*100)/100);localStorage.setItem('lector-letra',tamLetra);aplicarLetra();if(vistaActual==='leer'&&libro)restaurarPuntoLectura();});
+document.querySelectorAll('.tema-rsvp').forEach(b=>b.onclick=()=>$('tema').click());
 $('escuchar-capitulo').onclick=e=>{if(libro)hablar(libro.capitulos[capituloActual-1].parrafos,e.currentTarget);};
 
 async function abrirLibro(f){
   ficha=f; libro=null; nivel=localStorage.getItem('lector-nivel')||'30s';
   if(nivel==='10m'&&f.slug!=='orgullo-y-prejuicio')nivel='2m';
   document.querySelectorAll('#niveles button[data-nivel]').forEach(x=>x.classList.toggle('activo',x.dataset.nivel===nivel));
-  $('nav').classList.remove('oculto');
+  $('nav').classList.remove('oculto'); $('controles-generales').classList.remove('oculto');
   $('cabecera').textContent=f.titulo;
   $('selector-libro').value=f.slug; $('selector-libro-2').value=f.slug;
   $('nav-dialogos').style.display=f.slug==='orgullo-y-prejuicio'?'':'none';
