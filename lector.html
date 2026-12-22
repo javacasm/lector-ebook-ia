@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orgullo y prejuicio — Lector de prueba</title>
+<style>
+:root{--fondo:#f7f3ea;--tinta:#26221c;--acento:#7a4a21;--tarjeta:#fffdf7;--borde:#e3d9c6}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--fondo);color:var(--tinta)}
+header{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:.6rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;z-index:5}
+header h1{font-size:1.05rem;margin:0}
+nav{display:flex;gap:.4rem;flex-wrap:wrap;padding:.6rem 1rem}
+button{font:inherit;font-size:.95rem;background:var(--tarjeta);border:1px solid var(--borde);border-radius:999px;padding:.45rem .9rem;cursor:pointer}
+button.activo{background:var(--acento);color:#fff;border-color:var(--acento)}
+main{max-width:44rem;margin:0 auto;padding:0 1rem 4rem}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:1rem;padding:1rem 1.1rem;margin:.8rem 0}
+#texto p{line-height:1.65;margin:.9em 0;text-align:justify}
+.controles{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin:.6rem 0}
+select,input[type=range]{font:inherit}
+.personaje{border-top:1px solid var(--borde);padding:.6rem 0}
+.personaje b{color:var(--acento)}
+.dialogo p{margin:.5em 0;line-height:1.55}
+.dialogo .quien{font-variant:small-caps;color:var(--acento);font-weight:bold}
+#rsvp{position:fixed;inset:0;background:var(--fondo);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;padding:1rem}
+#rsvp .palabra{font-size:2.6rem;min-height:4rem;text-align:center}
+#rsvp .guia{color:#999;font-size:.85rem;margin-bottom:1rem}
+.oculto{display:none}
+small{color:#6b6355}
+a{color:var(--acento)}
+</style>
+</head>
+<body>
+<header><h1>Orgullo y prejuicio</h1><span id="progreso"></span></header>
+<nav>
+  <button data-vista="resumen" class="activo">Resumen</button>
+  <button data-vista="leer">Leer</button>
+  <button data-vista="wiki">Personajes</button>
+  <button data-vista="dialogos">Diálogos</button>
+</nav>
+<main>
+  <section id="vista-resumen">
+    <div class="tarjeta">
+      <p><b>Jane Austen</b> · Traducción de José Jordán de Urríes y Azara (1924), texto en dominio público de <a href="https://es.wikisource.org/wiki/Orgullo_y_prejuicio">Wikisource</a>. 61 capítulos, unas 117.000 palabras.</p>
+      <div class="controles" id="niveles">
+        <button data-nivel="30s" class="activo">30 segundos</button>
+        <button data-nivel="2m">2 minutos</button>
+        <button data-nivel="10m">10 minutos</button>
+        <button id="escuchar-resumen">🔊 Escuchar</button>
+      </div>
+      <div id="resumen-texto"></div>
+      <p><small>Resúmenes sin desenlace, preparados para esta prueba. En el lector definitivo los generará la IA local en casa.</small></p>
+    </div>
+  </section>
+
+  <section id="vista-leer" class="oculto">
+    <div class="controles">
+      <select id="capitulo"></select>
+      <button id="anterior">← Anterior</button>
+      <button id="siguiente">Siguiente →</button>
+    </div>
+    <div class="controles">
+      <button id="escuchar-capitulo">🔊 Escuchar capítulo</button>
+      <button id="abrir-rsvp">⚡ Lectura rápida</button>
+      <button id="letra-menos">A−</button>
+      <button id="letra-mas">A+</button>
+    </div>
+    <div class="tarjeta" id="texto"><p>Cargando el libro…</p></div>
+  </section>
+
+  <section id="vista-wiki" class="oculto">
+    <div class="tarjeta">
+      <h2>Quién es quién</h2>
+      <p><small>Solo lo que se sabe al empezar la novela, sin desenlace. En el lector definitivo esta wiki crecerá con tu progreso.</small></p>
+      <div id="personajes"></div>
+    </div>
+  </section>
+
+  <section id="vista-dialogos" class="oculto">
+    <div class="tarjeta dialogo">
+      <h2>Capítulo I en diálogos</h2>
+      <p><small>Adaptación de prueba a partir del texto original: los personajes hablan entre sí y un narrador enlaza las escenas. No sustituye al original.</small></p>
+      <div class="controles"><button id="escuchar-dialogos">🔊 Escuchar con voces</button></div>
+      <div id="dialogo-texto"></div>
+    </div>
+  </section>
+</main>
+
+<div id="rsvp">
+  <div class="guia">Lectura rápida · toca la palabra para pausar</div>
+  <div class="palabra" id="rsvp-palabra">…</div>
+  <div class="controles">
+    <label>Velocidad <span id="rsvp-ppm">300</span> pal/min</label>
+    <input type="range" id="rsvp-velocidad" min="150" max="700" step="25" value="300">
+  </div>
+  <div class="controles">
+    <button id="rsvp-atras">↩ Frase anterior</button>
+    <button id="rsvp-pausa">Pausar</button>
+    <button id="rsvp-cerrar">Salir</button>
+  </div>
+</div>
+
+<script>
+const RESUMENES = {
+"30s": ["Cinco hermanas, una madre empeñada en casarlas bien y un vecino rico y encantador que acaba de llegar al pueblo. La segunda hermana, Elizabeth, es lista, irónica y no está dispuesta a casarse sin amor. En el primer baile conoce al amigo del vecino, el señor Darcy: rico, orgulloso y con fama de insoportable. Él la desprecia en voz alta; ella lo oye. Empieza el duelo de orgullo y prejuicios."],
+"2m": ["En la Inglaterra rural de principios del siglo XIX, la familia Bennet tiene cinco hijas y un problema: cuando muera el padre, la casa y las tierras pasarán a un primo lejano, así que casar bien a las chicas es casi una obligación. La llegada de Charles Bingley, un joven rico y afable, a la finca vecina de Netherfield pone a la señora Bennet en pie de guerra matrimonial.",
+"En el baile del pueblo, Bingley se fija en Jane, la mayor y más dulce de las hermanas. Su amigo, el señor Darcy, aún más rico, se niega a bailar y dice de Elizabeth, la segunda hermana, que no es lo bastante guapa para tentarlo. Elizabeth lo escucha, se ríe de él con sus amigas y le pone la etiqueta de orgulloso insoportable.",
+"A partir de ahí, cada encuentro entre Elizabeth y Darcy es un pequeño combate de ingenio: ella le planta cara como nadie se atreve, y él, acostumbrado a que todos le den la razón, no sabe si enfadarse o fascinarse. Mientras tanto aparecen otros pretendientes —un primo ridículo, un oficial encantador con historias oscuras sobre Darcy— y la familia se mete en líos que pueden arruinar la reputación de todas.",
+"La novela es una comedia de costumbres con mucha ironía: bailes, visitas, cartas y conversaciones donde cada frase esconde una segunda intención. La pregunta que la sostiene no es solo quién se casará con quién, sino cuánto de lo que creemos de los demás es orgullo herido y cuánto prejuicio."],
+"10m": ["La historia empieza con una de las frases más famosas de la literatura: es verdad universalmente admitida que un soltero con buena fortuna necesita una mujer. En Longbourn, la casa de los Bennet, esa verdad se vive como una urgencia. El señor Bennet es irónico y distante; la señora Bennet, nerviosa y obsesionada con casar a sus cinco hijas: Jane, la bella y bondadosa; Elizabeth, la inteligente y burlona; Mary, la estudiosa; y Kitty y Lydia, las pequeñas, locas por los oficiales del regimiento acampado cerca.",
+"La urgencia tiene motivo: la propiedad está vinculada a la línea masculina y, al morir el señor Bennet, pasará a su primo, el señor Collins. Sin dote importante, las chicas quedarían casi en la calle. Por eso, cuando Charles Bingley alquila la finca vecina de Netherfield, la señora Bennet lo considera propiedad de una de sus hijas antes incluso de conocerlo.",
+"En el baile de Meryton, Bingley baila dos veces con Jane y todo el pueblo da por hecho el romance. Su amigo Fitzwilliam Darcy, dueño de una gran fortuna y de la mansión de Pemberley, en cambio, no baila con nadie fuera de su grupo y, cuando Bingley le sugiere que baile con Elizabeth, responde que no es lo bastante guapa para tentarlo y que no está de humor para dar importancia a muchachas despreciadas por otros. Elizabeth lo oye todo y convierte el desprecio en broma, pero la herida queda.",
+"Jane es invitada a Netherfield, se empapa bajo la lluvia por ir a caballo —plan de su madre— y enferma; Elizabeth camina tres millas por el barro para cuidarla y se queda unos días en la casa. Allí convive con Darcy y con la hermana de Bingley, Caroline, que la desprecia por su familia y a la vez la vigila como rival. En las conversaciones de sobremesa, Elizabeth defiende sus opiniones con una franqueza que Darcy no está acostumbrado a oír, y él empieza a mirarla de otra manera, muy a su pesar.",
+"De vuelta en Longbourn aparecen dos hombres más. El señor Collins, el primo heredero, es un clérigo pomposo y servil que viene decidido a casarse con una de las Bennet como quien hace un favor. Y el señor Wickham, un oficial guapo y encantador, cuenta a Elizabeth que Darcy lo arruinó de joven negándole una herencia prometida por el padre de Darcy. Elizabeth, que ya tenía a Darcy por orgulloso, le cree sin dudar: su prejuicio encuentra por fin una historia que lo confirma.",
+"Collins pide la mano de Elizabeth y ella lo rechaza, ante el escándalo de su madre y el apoyo silencioso de su padre. Collins, sin perder un día, se compromete con Charlotte Lucas, la mejor amiga de Elizabeth, que acepta sin amor pero con los ojos abiertos: a los veintisiete años, prefiere una casa segura a quedarse soltera. Elizabeth no entiende esa decisión, y la novela plantea así su gran tema: ¿casarse por amor, por dinero o por no quedarse fuera?",
+"Mientras, el romance de Jane se tuerce: Bingley se marcha de repente a Londres y no vuelve. Jane sufre en silencio; Elizabeth sospecha que Caroline y Darcy han conspirado para separarlos porque la familia Bennet no les parece suficiente. Su opinión de Darcy toca fondo justo cuando él, en una visita a la casa de Collins donde Elizabeth está de invitada, le declara su amor de la peor manera posible: confesando que la quiere contra su voluntad y contra el juicio de su familia. Elizabeth lo rechaza con dureza y le echa en cara lo de Jane y lo de Wickham.",
+"Al día siguiente, Darcy le entrega una carta. En ella explica, con datos, su versión de ambos asuntos: por qué creyó que Jane no estaba enamorada de Bingley y qué pasó en realidad con Wickham, que resulta ser un mentiroso y un cazadotes. Elizabeth lee la carta una y otra vez y tiene que admitir algo incómodo: que su famoso buen juicio ha estado cegado por el prejuicio, y que Darcy, con todo su orgullo, puede no ser el villano que ella construyó.",
+"A partir de ahí la novela cambia de ritmo: un viaje de Elizabeth con sus tíos por el norte la lleva, casi por casualidad, a visitar Pemberley, la casa de Darcy, donde el ama de llaves habla de él como del mejor de los amos y donde él aparece de improviso y se comporta con una cortesía que la deja desconcertada. Pero cuando Elizabeth empieza a replantearse todo, llega una noticia desastrosa sobre su hermana Lydia que amenaza con arruinar a toda la familia… y ahí, sin desenlace, dejamos el resumen de diez minutos: lo que sigue es la parte en la que cada personaje tiene que decidir qué hacer con su orgullo y con sus prejuicios."]
+};
+const PERSONAJES = [
+["Elizabeth Bennet","Segunda de las cinco hermanas. Lista, irónica y con lengua afilada; juzga rápido, a veces demasiado rápido."],
+["Jane Bennet","La mayor. Bella, dulce y incapaz de pensar mal de nadie."],
+["Señor Bennet","El padre. Irónico, refugiado en su biblioteca, se ríe de su mujer y adora a Elizabeth."],
+["Señora Bennet","La madre. Su único objetivo declarado: casar bien a sus cinco hijas. Nervios incluidos."],
+["Charles Bingley","Joven rico y afable que alquila Netherfield, la finca vecina. Se fija en Jane."],
+["Fitzwilliam Darcy","Amigo de Bingley, aún más rico. Orgulloso, reservado y con fama de insoportable."],
+["Caroline Bingley","Hermana de Charles. Elegante, despectiva con los Bennet y muy pendiente de Darcy."],
+["Señor Collins","Primo heredero de Longbourn. Clérigo pomposo y servil, decidido a casarse."],
+["Charlotte Lucas","Mejor amiga de Elizabeth. Práctica y lúcida sobre el matrimonio y el dinero."],
+["George Wickham","Oficial guapo y encantador con una historia oscura sobre Darcy."],
+["Lydia Bennet","La menor de las hermanas. Quince años, obsesionada con los oficiales."],
+["Mary y Kitty Bennet","Mary, la estudiosa que toca el piano en cada reunión; Kitty sigue a Lydia en todo."]
+];
+const DIALOGO = [
+["Narrador","Es verdad universalmente admitida que un soltero poseedor de buena fortuna tiene que necesitar una mujer. Y en Longbourn, la señora Bennet no piensa dejar escapar al nuevo vecino."],
+["Señora Bennet","¡Señor Bennet! ¿Sabes que Netherfield Park se ha alquilado por fin?"],
+["Señor Bennet","No, no lo sabía."],
+["Señora Bennet","Pues sí. La señora Long dice que lo ha alquilado un joven de gran fortuna, del norte de Inglaterra. ¡Cinco mil al año, señor Bennet!"],
+["Señor Bennet","¿Y cómo se llama?"],
+["Señora Bennet","Bingley. Soltero, querido. ¡Qué buena cosa para nuestras hijas!"],
+["Señor Bennet","¿Cómo? ¿Qué tiene que ver con ellas?"],
+["Señora Bennet","¡Querido señor Bennet, qué pesado eres! Tienes que ir a visitarlo en cuanto llegue."],
+["Señor Bennet","No veo la necesidad. Tú y las chicas podéis ir, o mandarlas solas, que sería mejor: eres tan guapa como cualquiera de ellas y el señor Bingley podría fijarse en ti."],
+["Señora Bennet","¡Qué cosas dices! A mi edad… Pero tienes que ir a verlo, porque si no lo visitas tú, nosotras no podremos hacerlo."],
+["Señor Bennet","Te aseguro que no me opondré. Te escribiré unas líneas diciendo que le doy mi consentimiento para que se case con la que quiera de nuestras hijas… aunque pondré una buena palabra por mi pequeña Lizzy."],
+["Señora Bennet","¡Ni hablar! Lizzy no es mejor que las demás. No es ni la mitad de guapa que Jane ni la mitad de alegre que Lydia. Pero tú siempre la prefieres."],
+["Señor Bennet","Ninguna tiene mucho que recomendar: son todas tontas e ignorantes como las demás muchachas. Pero Lizzy tiene algo más de viveza que sus hermanas."],
+["Señora Bennet","¿Cómo puedes hablar así de tus propias hijas? Te divierte atormentarme. No tienes compasión de mis pobres nervios."],
+["Señor Bennet","Te equivocas, querida. Respeto mucho tus nervios: son mis viejos amigos. Llevo oyendo hablar de ellos con consideración estos últimos veinte años."],
+["Narrador","El señor Bennet acabará visitando a Bingley sin decir nada, y dejará que su mujer y sus hijas lo descubran por casualidad. Así empieza todo."]
+];
+
+let libro=null, capituloActual=parseInt(localStorage.getItem('lector-capitulo')||'1',10);
+let tamLetra=parseFloat(localStorage.getItem('lector-letra')||'1.05');
+const $=id=>document.getElementById(id);
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('activo'));
+  b.classList.add('activo');
+  ['resumen','leer','wiki','dialogos'].forEach(v=>$('vista-'+v).classList.toggle('oculto',v!==b.dataset.vista));
+  speechSynthesis.cancel();
+});
+
+let nivel='30s';
+function mostrarResumen(){
+  $('resumen-texto').innerHTML=RESUMENES[nivel].map(p=>`<p>${p}</p>`).join('');
+}
+document.querySelectorAll('#niveles button[data-nivel]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#niveles button[data-nivel]').forEach(x=>x.classList.remove('activo'));
+  b.classList.add('activo'); nivel=b.dataset.nivel; mostrarResumen();
+});
+mostrarResumen();
+
+function hablar(texto,velocidad=1){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(texto);
+  u.lang='es-ES'; u.rate=velocidad;
+  const voz=speechSynthesis.getVoices().find(v=>v.lang.startsWith('es'));
+  if(voz)u.voice=voz;
+  speechSynthesis.speak(u);
+}
+$('escuchar-resumen').onclick=()=>hablar(RESUMENES[nivel].join(' '));
+
+$('personajes').innerHTML=PERSONAJES.map(([n,d])=>`<div class="personaje"><b>${n}</b><br>${d}</div>`).join('');
+$('dialogo-texto').innerHTML=DIALOGO.map(([q,t])=>`<p><span class="quien">${q}:</span> ${t}</p>`).join('');
+$('escuchar-dialogos').onclick=()=>{
+  speechSynthesis.cancel();
+  const voces=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es'));
+  const tonos={'Narrador':1,'Señora Bennet':1.35,'Señor Bennet':0.75};
+  DIALOGO.forEach(([q,t])=>{
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang='es-ES'; u.pitch=tonos[q]||1; u.rate=0.98;
+    if(voces.length)u.voice=voces[0];
+    speechSynthesis.speak(u);
+  });
+};
+
+function mostrarCapitulo(){
+  const cap=libro.capitulos[capituloActual-1];
+  $('capitulo').value=capituloActual;
+  $('texto').innerHTML=`<h2>${cap.titulo}</h2>`+cap.parrafos.map(p=>`<p>${p}</p>`).join('');
+  $('texto').style.fontSize=tamLetra+'rem';
+  $('progreso').textContent=`Capítulo ${capituloActual} de ${libro.capitulos.length}`;
+  localStorage.setItem('lector-capitulo',capituloActual);
+  window.scrollTo(0,0);
+}
+fetch('datos/orgullo-y-prejuicio.json').then(r=>r.json()).then(d=>{
+  libro=d;
+  $('capitulo').innerHTML=d.capitulos.map(c=>`<option value="${c.n}">${c.titulo}</option>`).join('');
+  if(capituloActual<1||capituloActual>d.capitulos.length)capituloActual=1;
+  mostrarCapitulo();
+}).catch(()=>{$('texto').innerHTML='<p>No se pudo cargar el libro. Revisa la conexión.</p>';});
+
+$('capitulo').onchange=e=>{capituloActual=parseInt(e.target.value,10);mostrarCapitulo();};
+$('anterior').onclick=()=>{if(capituloActual>1){capituloActual--;mostrarCapitulo();}};
+$('siguiente').onclick=()=>{if(libro&&capituloActual<libro.capitulos.length){capituloActual++;mostrarCapitulo();}};
+$('letra-mas').onclick=()=>{tamLetra=Math.min(1.5,tamLetra+0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo();};
+$('letra-menos').onclick=()=>{tamLetra=Math.max(0.85,tamLetra-0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo();};
+$('escuchar-capitulo').onclick=()=>{
+  if(!libro)return;
+  hablar(libro.capitulos[capituloActual-1].parrafos.join(' '));
+};
+
+/* Lectura rápida RSVP */
+let rsvp={palabras:[],i:0,timer:null,pausado:false};
+function rsvpPaso(){
+  if(rsvp.i>=rsvp.palabras.length){rsvpCerrar();return;}
+  const palabra=rsvp.palabras[rsvp.i];
+  $('rsvp-palabra').textContent=palabra;
+  const ppm=parseInt($('rsvp-velocidad').value,10);
+  let espera=60000/ppm;
+  if(/[.!?…]$/.test(palabra))espera*=2.2;
+  else if(/[,;:]$/.test(palabra))espera*=1.6;
+  if(palabra.length>9)espera*=1.3;
+  rsvp.i++;
+  rsvp.timer=setTimeout(rsvpPaso,espera);
+}
+function rsvpCerrar(){
+  clearTimeout(rsvp.timer);rsvp.timer=null;
+  $('rsvp').style.display='none';
+}
+$('abrir-rsvp').onclick=()=>{
+  if(!libro)return;
+  rsvp.palabras=libro.capitulos[capituloActual-1].parrafos.join(' ').split(/\s+/).filter(Boolean);
+  rsvp.i=0;rsvp.pausado=false;$('rsvp-pausa').textContent='Pausar';
+  $('rsvp').style.display='flex';
+  rsvpPaso();
+};
+$('rsvp-velocidad').oninput=e=>$('rsvp-ppm').textContent=e.target.value;
+function rsvpAlternar(){
+  if(rsvp.pausado){rsvp.pausado=false;$('rsvp-pausa').textContent='Pausar';rsvpPaso();}
+  else{rsvp.pausado=true;$('rsvp-pausa').textContent='Seguir';clearTimeout(rsvp.timer);}
+}
+$('rsvp-pausa').onclick=rsvpAlternar;
+$('rsvp-palabra').onclick=rsvpAlternar;
+$('rsvp-atras').onclick=()=>{
+  let j=Math.max(0,rsvp.i-2);
+  while(j>0&&!/[.!?…]$/.test(rsvp.palabras[j-1]))j--;
+  rsvp.i=j;
+  if(rsvp.pausado)$('rsvp-palabra').textContent=rsvp.palabras[rsvp.i]||'…';
+};
+$('rsvp-cerrar').onclick=rsvpCerrar;
+</script>
+</body>
+</html>
