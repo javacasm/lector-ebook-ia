@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.16 — 10 obras libres</title>
+<title>Lector de prueba v0.3.17 — 10 obras libres</title>
 <style>
 :root{--fondo:#f7f3ea;--tinta:#26221c;--acento:#7a4a21;--tarjeta:#fffdf7;--borde:#e3d9c6;--suave:#6b6355}
 html.oscuro{--fondo:#171512;--tinta:#e8e0d0;--acento:#d9a45b;--tarjeta:#221f1a;--borde:#3a352c;--suave:#a89c86}
@@ -38,7 +38,7 @@ a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.16</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.17</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
 <nav id="nav" class="oculto">
   <button data-vista="resumen" class="activo">Resumen</button>
   <button data-vista="leer">Leer</button>
@@ -176,7 +176,8 @@ const DIALOGO_ORGULLO = [
 ["Señor Bennet","Te equivocas, querida. Respeto mucho tus nervios: son mis viejos amigos. Llevo oyendo hablar de ellos con consideración estos últimos veinte años."],
 ["Narrador","El señor Bennet acabará visitando a Bingley sin decir nada, y dejará que su mujer y sus hijas lo descubran por casualidad. Así empieza todo."]];
 
-let catalogo=null, ficha=null, libro=null, capituloActual=1, nivel='30s';
+let catalogo=null, ficha=null, libro=null, capituloActual=1, nivel=localStorage.getItem('lector-nivel')||'30s';
+let vistaActual='biblioteca';
 let tamLetra=parseFloat(localStorage.getItem('lector-letra')||'1.05');
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -190,13 +191,41 @@ pintarTema();
 const VISTAS=['biblioteca','resumen','leer','wiki','dialogos'];
 
 function mostrar(vista){
+  vistaActual=vista;
+  if(ficha)localStorage.setItem('lector-ultimo',JSON.stringify({slug:ficha.slug,vista}));
   VISTAS.forEach(v=>$('vista-'+v).classList.toggle('oculto',v!==vista));
   document.querySelectorAll('#nav button[data-vista]').forEach(b=>b.classList.toggle('activo',b.dataset.vista===vista));
   speechSynthesis.cancel();
   window.scrollTo(0,0);
+  if(vista==='leer'&&ficha)restaurarPuntoLectura();
+}
+/* Punto de lectura por libro: capítulo y posición dentro de él */
+let guardandoPunto=false;
+window.addEventListener('scroll',()=>{
+  if(vistaActual!=='leer'||!ficha||guardandoPunto)return;
+  guardandoPunto=true;
+  setTimeout(()=>{
+    guardandoPunto=false;
+    const alto=document.documentElement.scrollHeight-innerHeight;
+    const fraccion=alto>0?Math.min(1,Math.max(0,scrollY/alto)):0;
+    localStorage.setItem('lector-punto-'+ficha.slug,
+      JSON.stringify({capitulo:capituloActual,fraccion}));
+  },250);
+},{passive:true});
+function restaurarPuntoLectura(){
+  try{
+    const punto=JSON.parse(localStorage.getItem('lector-punto-'+ficha.slug)||'null');
+    if(!punto||punto.capitulo!==capituloActual||!punto.fraccion)return;
+    requestAnimationFrame(()=>{
+      const alto=document.documentElement.scrollHeight-innerHeight;
+      window.scrollTo(0,alto*punto.fraccion);
+    });
+  }catch(e){}
 }
 document.querySelectorAll('#nav button[data-vista]').forEach(b=>b.onclick=()=>mostrar(b.dataset.vista));
 $('volver').onclick=()=>{
+  localStorage.removeItem('lector-ultimo');
+  ficha=null;
   $('nav').classList.add('oculto');
   $('cabecera').textContent='Lector de prueba';
   $('progreso').textContent='';
@@ -213,7 +242,7 @@ function mostrarResumen(){
 }
 document.querySelectorAll('#niveles button[data-nivel]').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#niveles button[data-nivel]').forEach(x=>x.classList.remove('activo'));
-  b.classList.add('activo'); nivel=b.dataset.nivel; mostrarResumen();
+  b.classList.add('activo'); nivel=b.dataset.nivel; localStorage.setItem('lector-nivel',nivel); mostrarResumen();
 });
 
 let velocidadVoz=parseFloat(localStorage.getItem('lector-voz-velocidad')||'1');
@@ -255,25 +284,26 @@ $('escuchar-dialogos').onclick=()=>{
   });
 };
 
-function mostrarCapitulo(){
+function mostrarCapitulo(conservarPunto){
   const cap=libro.capitulos[capituloActual-1];
   $('capitulo').value=capituloActual;
   $('texto').innerHTML=`<h2>${esc(cap.titulo)}</h2>`+cap.parrafos.map(p=>`<p>${esc(p)}</p>`).join('');
   $('texto').style.fontSize=tamLetra+'rem';
   $('progreso').textContent=`${capituloActual} de ${libro.capitulos.length}`;
   localStorage.setItem('lector-cap-'+ficha.slug,capituloActual);
-  window.scrollTo(0,0);
+  if(conservarPunto)restaurarPuntoLectura();else window.scrollTo(0,0);
 }
 $('capitulo').onchange=e=>{capituloActual=parseInt(e.target.value,10);mostrarCapitulo();};
 $('anterior').onclick=()=>{if(capituloActual>1){capituloActual--;mostrarCapitulo();}};
 $('siguiente').onclick=()=>{if(libro&&capituloActual<libro.capitulos.length){capituloActual++;mostrarCapitulo();}};
-$('letra-mas').onclick=()=>{tamLetra=Math.min(1.5,tamLetra+0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo();};
-$('letra-menos').onclick=()=>{tamLetra=Math.max(0.85,tamLetra-0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo();};
+$('letra-mas').onclick=()=>{tamLetra=Math.min(1.5,tamLetra+0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo(true);};
+$('letra-menos').onclick=()=>{tamLetra=Math.max(0.85,tamLetra-0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo(true);};
 $('escuchar-capitulo').onclick=e=>{if(libro)hablar(libro.capitulos[capituloActual-1].parrafos.join(' '),e.currentTarget);};
 
 async function abrirLibro(f){
-  ficha=f; libro=null; nivel='30s';
-  document.querySelectorAll('#niveles button[data-nivel]').forEach(x=>x.classList.toggle('activo',x.dataset.nivel==='30s'));
+  ficha=f; libro=null; nivel=localStorage.getItem('lector-nivel')||'30s';
+  if(nivel==='10m'&&f.slug!=='orgullo-y-prejuicio')nivel='2m';
+  document.querySelectorAll('#niveles button[data-nivel]').forEach(x=>x.classList.toggle('activo',x.dataset.nivel===nivel));
   $('nav').classList.remove('oculto');
   $('cabecera').textContent=f.titulo;
   $('selector-libro').value=f.slug; $('selector-libro-2').value=f.slug;
@@ -462,10 +492,11 @@ async function restaurarImportados(){
     guardados.forEach(reg=>{
       if(!librosImportados[reg.slug])registrarImportado(reg.ficha,reg.datos);
     });
+    restaurarUltimo();
     if(guardados.length)$('import-estado').textContent=
       guardados.length===1?'1 libro tuyo guardado en tu biblioteca.':
       guardados.length+' libros tuyos guardados en tu biblioteca.';
-  }catch(e){/* sin IndexedDB: la importación sigue funcionando sin guardar */}
+  }catch(e){restaurarUltimo();/* sin IndexedDB: la importación sigue funcionando sin guardar */}
 }
 
 async function importarFicheros(lista){
@@ -524,6 +555,20 @@ $('elegir-carpeta').onclick=async()=>{
 };
 $('fichero-carpeta').onchange=e=>importarFicheros(e.target.files);
 
+
+
+let ultimoRestaurado=false;
+async function restaurarUltimo(){
+  if(ultimoRestaurado)return; ultimoRestaurado=true;
+  try{
+    const ultimo=JSON.parse(localStorage.getItem('lector-ultimo')||'null');
+    if(!ultimo)return;
+    const f=catalogo.libros.find(x=>x.slug===ultimo.slug);
+    if(!f)return;
+    await abrirLibro(f);
+    if(ultimo.vista&&ultimo.vista!=='resumen')mostrar(ultimo.vista);
+  }catch(e){}
+}
 
 /* Exportar / importar la biblioteca propia en ZIP con JSON */
 const tablaCrc=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
@@ -722,7 +767,9 @@ $('abrir-rsvp').onclick=()=>{
   $('rsvp').style.display='flex';
   rsvpPaso();
 };
-$('rsvp-velocidad').oninput=e=>$('rsvp-ppm').textContent=e.target.value;
+$('rsvp-velocidad').value=localStorage.getItem('lector-rsvp-ppm')||'300';
+$('rsvp-ppm').textContent=$('rsvp-velocidad').value;
+$('rsvp-velocidad').oninput=e=>{$('rsvp-ppm').textContent=e.target.value;localStorage.setItem('lector-rsvp-ppm',e.target.value);};
 function rsvpAlternar(){
   if(rsvp.pausado){rsvp.pausado=false;$('rsvp-pausa').textContent='Pausar';rsvpPaso();}
   else{rsvp.pausado=true;$('rsvp-pausa').textContent='Seguir';clearTimeout(rsvp.timer);}
