@@ -50,6 +50,18 @@ a{color:var(--acento)}
   <section id="vista-biblioteca">
     <p>Diez obras libres, en dominio público, para probar el lector: resumen sin desenlace, lectura, escucha, lectura rápida y personajes.</p>
     <div class="controles"><label for="selector-libro-2">Libro:</label><select id="selector-libro-2" aria-label="Seleccionar libro"></select></div>
+    <div class="tarjeta">
+      <h2>📥 Tu propio libro</h2>
+      <p>Sube un EPUB sin DRM o elige una carpeta con EPUB: se leen en tu dispositivo, no se suben a ningún servidor. En la versión de escritorio con IA local, de ahí saldrán el resumen, los personajes y los diálogos.</p>
+      <div class="controles">
+        <button id="subir-epub">Subir un EPUB</button>
+        <button id="elegir-carpeta">Leer de una carpeta</button>
+        <input type="file" id="fichero-epub" accept=".epub,application/epub+zip" class="oculto">
+        <input type="file" id="fichero-carpeta" webkitdirectory class="oculto">
+      </div>
+      <p id="import-estado"><small>Los EPUB con DRM (Adobe, Kindle, Apple) no se pueden abrir fuera de sus aplicaciones.</small></p>
+      <div id="importados"></div>
+    </div>
     <div id="catalogo"><p>Cargando la biblioteca…</p></div>
   </section>
 
@@ -264,12 +276,12 @@ async function abrirLibro(f){
   }
   $('texto').innerHTML='<p>Cargando el libro…</p>';
   try{
-    libro=await (await fetch('datos/'+f.slug+'.json')).json();
+    libro=f.importado?librosImportados[f.slug]:await (await fetch('datos/'+f.slug+'.json')).json();
     $('capitulo').innerHTML=libro.capitulos.map(c=>`<option value="${c.n}">${c.titulo}</option>`).join('');
     capituloActual=parseInt(localStorage.getItem('lector-cap-'+f.slug)||'1',10);
     if(capituloActual<1||capituloActual>libro.capitulos.length)capituloActual=1;
     const palabras=libro.capitulos.reduce((s,c)=>s+c.parrafos.join(' ').split(/\s+/).length,0);
-    $('ficha').innerHTML=`<b>${f.titulo}</b>, de ${f.autor}. ${f.gancho}<br><small>${libro.capitulos.length} capítulos · unas ${palabras.toLocaleString('es-ES')} palabras · texto en dominio público de <a href="${libro.fuente_url}">Wikisource</a></small>`;
+    $('ficha').innerHTML=`<b>${f.titulo}</b>, de ${f.autor}. ${f.gancho}<br><small>${libro.capitulos.length} capítulos · unas ${palabras.toLocaleString('es-ES')} palabras · ${f.importado?'tu EPUB, sin salir de tu dispositivo':'texto en dominio público de <a href="'+libro.fuente_url+'">Wikisource</a>'}</small>`;
     mostrarCapitulo();
     mostrar('resumen');
   }catch(e){
@@ -291,6 +303,120 @@ fetch('datos/catalogo.json').then(r=>r.json()).then(d=>{
   $('selector-libro').onchange=elegir; $('selector-libro-2').onchange=elegir;
   document.querySelectorAll('.libro').forEach(el=>el.onclick=()=>abrirLibro(catalogo.libros[parseInt(el.dataset.i,10)]));
 }).catch(()=>{$('catalogo').innerHTML='<p>No se pudo cargar la biblioteca.</p>';});
+
+
+/* Importación de EPUB propio (sin DRM), todo en el dispositivo */
+async function leerZip(buffer){
+  const vista=new DataView(buffer), bytes=new Uint8Array(buffer);
+  let fin=-1;
+  for(let i=bytes.length-22;i>=0;i--){if(vista.getUint32(i,true)===0x06054b50){fin=i;break;}}
+  if(fin<0)throw new Error('No parece un EPUB (zip) válido');
+  const total=vista.getUint16(fin+10,true);
+  let pos=vista.getUint32(fin+16,true);
+  const ficheros={};
+  const dec=new TextDecoder();
+  for(let n=0;n<total;n++){
+    const metodo=vista.getUint16(pos+10,true);
+    const tamComp=vista.getUint32(pos+20,true);
+    const largoNombre=vista.getUint16(pos+28,true);
+    const largoExtra=vista.getUint16(pos+30,true);
+    const largoComentario=vista.getUint16(pos+32,true);
+    const desplazamiento=vista.getUint32(pos+42,true);
+    const nombre=dec.decode(bytes.subarray(pos+46,pos+46+largoNombre));
+    const largoNombreLocal=vista.getUint16(desplazamiento+26,true);
+    const largoExtraLocal=vista.getUint16(desplazamiento+28,true);
+    const inicio=desplazamiento+30+largoNombreLocal+largoExtraLocal;
+    ficheros[nombre]={metodo,datos:bytes.subarray(inicio,inicio+tamComp)};
+    pos+=46+largoNombre+largoExtra+largoComentario;
+  }
+  async function texto(nombre){
+    const f=ficheros[nombre];
+    if(!f)return null;
+    if(f.metodo===0)return dec.decode(f.datos);
+    const flujo=new Blob([f.datos]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(flujo).text();
+  }
+  return {ficheros,texto};
+}
+function resolverRuta(base,rel){
+  const partes=(base?base.split('/').slice(0,-1):[]).concat(decodeURIComponent(rel).split('/'));
+  const salida=[];
+  partes.forEach(x=>{if(x==='..')salida.pop();else if(x&&x!=='.')salida.push(x);});
+  return salida.join('/');
+}
+async function procesarEpub(fichero){
+  const zip=await leerZip(await fichero.arrayBuffer());
+  const contenedor=await zip.texto('META-INF/container.xml');
+  if(!contenedor)throw new Error('EPUB sin container.xml');
+  const rutaOpf=contenedor.match(/full-path="([^"]+)"/)[1];
+  const opf=await zip.texto(rutaOpf);
+  const doc=new DOMParser().parseFromString(opf,'application/xml');
+  const titulo=(doc.getElementsByTagName('dc:title')[0]||{}).textContent||fichero.name.replace(/\.epub$/i,'');
+  const autor=(doc.getElementsByTagName('dc:creator')[0]||{}).textContent||'Autor desconocido';
+  const items={};
+  [...doc.getElementsByTagName('item')].forEach(it=>items[it.getAttribute('id')]=it.getAttribute('href'));
+  const capitulos=[];
+  for(const ref of doc.getElementsByTagName('itemref')){
+    const href=items[ref.getAttribute('idref')];
+    if(!href)continue;
+    const htmlTexto=await zip.texto(resolverRuta(rutaOpf,href));
+    if(!htmlTexto)continue;
+    const pagina=new DOMParser().parseFromString(htmlTexto,'text/html');
+    const parrafos=[...pagina.querySelectorAll('p,h1,h2,h3,li,blockquote')]
+      .map(e=>e.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.length>1);
+    if(!parrafos.length)continue;
+    const cabecera=pagina.querySelector('h1,h2,h3');
+    capitulos.push({n:capitulos.length+1,titulo:cabecera?cabecera.textContent.trim().slice(0,80):'Capítulo '+(capitulos.length+1),parrafos});
+  }
+  if(!capitulos.length)throw new Error('No se encontró texto: ¿EPUB con DRM?');
+  return {titulo:titulo.trim(),autor:autor.trim(),capitulos};
+}
+const librosImportados={};
+async function importarFicheros(lista){
+  const epubs=[...lista].filter(f=>/\.epub$/i.test(f.name));
+  if(!epubs.length){$('import-estado').textContent='No se encontró ningún EPUB.';return;}
+  for(const fichero of epubs){
+    $('import-estado').textContent='Leyendo '+fichero.name+'…';
+    try{
+      const datos=await procesarEpub(fichero);
+      const slug='propio-'+datos.titulo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
+      librosImportados[slug]=datos;
+      const fichaImportada={slug,titulo:datos.titulo,autor:datos.autor,
+        gancho:'Tu EPUB, leído en tu dispositivo. Resumen y personajes: cuando la IA local lo procese.',
+        resumen30:'Este libro lo has traído tú. De momento puedes leerlo, escucharlo y usar la lectura rápida; el resumen sin desenlace y la wiki de personajes llegarán cuando la versión de escritorio lo procese con la IA local.',
+        resumen2:['Este libro lo has traído tú. De momento puedes leerlo, escucharlo y usar la lectura rápida; el resumen sin desenlace y la wiki de personajes llegarán cuando la versión de escritorio lo procese con la IA local.'],
+        personajes:[['Pendiente de la IA local','La wiki de personajes se generará al procesar el libro en casa.']],
+        importado:true};
+      catalogo.libros.push(fichaImportada);
+      const boton=document.createElement('button');
+      boton.textContent='📖 '+datos.titulo;
+      boton.onclick=()=>abrirLibro(fichaImportada);
+      const div=document.createElement('div');div.className='controles';div.appendChild(boton);
+      $('importados').appendChild(div);
+      $('import-estado').textContent='«'+datos.titulo+'» listo: '+datos.capitulos.length+' capítulos.';
+      abrirLibro(fichaImportada);
+    }catch(e){
+      $('import-estado').textContent='No se pudo abrir '+fichero.name+': '+e.message;
+    }
+  }
+}
+$('subir-epub').onclick=()=>$('fichero-epub').click();
+$('fichero-epub').onchange=e=>importarFicheros(e.target.files);
+$('elegir-carpeta').onclick=async()=>{
+  if(window.showDirectoryPicker){
+    try{
+      const carpeta=await showDirectoryPicker();
+      const ficheros=[];
+      for await(const entrada of carpeta.values()){
+        if(entrada.kind==='file'&&/\.epub$/i.test(entrada.name))ficheros.push(await entrada.getFile());
+      }
+      importarFicheros(ficheros);
+    }catch(e){/* cancelado */}
+  }else{
+    $('fichero-carpeta').click();
+  }
+};
+$('fichero-carpeta').onchange=e=>importarFicheros(e.target.files);
 
 /* Lectura rápida RSVP */
 let rsvp={palabras:[],i:0,timer:null,pausado:false};
