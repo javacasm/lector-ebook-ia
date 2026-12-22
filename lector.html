@@ -26,7 +26,7 @@ select,input[type=range]{font:inherit}
 .dialogo p{margin:.5em 0;line-height:1.55}
 .dialogo .quien{font-variant:small-caps;color:var(--acento);font-weight:bold}
 #rsvp{position:fixed;inset:0;background:var(--fondo);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;padding:1rem}
-#rsvp .palabra{font-size:2.6rem;min-height:4rem;text-align:center}
+#rsvp .palabra{font-size:min(2.6rem,12vw);min-height:4rem;text-align:center;width:100%;white-space:nowrap;overflow:hidden}
 #rsvp .guia{color:#999;font-size:.85rem;margin-bottom:1rem}
 .oculto{display:none}
 small{color:#6b6355}
@@ -57,7 +57,7 @@ a{color:var(--acento)}
         <button data-nivel="30s" class="activo">30 segundos</button>
         <button data-nivel="2m">2 minutos</button>
         <button data-nivel="10m" id="nivel-10m">10 minutos</button>
-        <button id="escuchar-resumen">🔊 Escuchar</button>
+        <button id="escuchar-resumen">🔊 Escuchar</button><button class="voz-lenta" title="Más lento">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Más rápido">🐇</button>
       </div>
       <div id="resumen-texto"></div>
       <p id="enlaces"></p>
@@ -72,7 +72,7 @@ a{color:var(--acento)}
       <button id="siguiente">Siguiente →</button>
     </div>
     <div class="controles">
-      <button id="escuchar-capitulo">🔊 Escuchar capítulo</button>
+      <button id="escuchar-capitulo">🔊 Escuchar capítulo</button><button class="voz-lenta" title="Más lento">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Más rápido">🐇</button>
       <button id="abrir-rsvp">⚡ Lectura rápida</button>
       <button id="letra-menos">A−</button>
       <button id="letra-mas">A+</button>
@@ -172,22 +172,40 @@ document.querySelectorAll('#niveles button[data-nivel]').forEach(b=>b.onclick=()
   b.classList.add('activo'); nivel=b.dataset.nivel; mostrarResumen();
 });
 
-function hablar(texto){
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(texto);
-  u.lang='es-ES';
-  const voz=speechSynthesis.getVoices().find(v=>v.lang.startsWith('es'));
-  if(voz)u.voice=voz;
-  speechSynthesis.speak(u);
+let velocidadVoz=parseFloat(localStorage.getItem('lector-voz-velocidad')||'1');
+let hablando=false;
+function pintarVelocidadVoz(){
+  document.querySelectorAll('.voz-velocidad').forEach(e=>e.textContent='×'+velocidadVoz.toFixed(1).replace('.',','));
 }
-$('escuchar-resumen').onclick=()=>hablar(resumenes()[nivel].join(' '));
+document.querySelectorAll('.voz-lenta').forEach(b=>b.onclick=()=>{velocidadVoz=Math.max(0.6,Math.round((velocidadVoz-0.1)*10)/10);localStorage.setItem('lector-voz-velocidad',velocidadVoz);pintarVelocidadVoz();});
+document.querySelectorAll('.voz-rapida').forEach(b=>b.onclick=()=>{velocidadVoz=Math.min(2,Math.round((velocidadVoz+0.1)*10)/10);localStorage.setItem('lector-voz-velocidad',velocidadVoz);pintarVelocidadVoz();});
+pintarVelocidadVoz();
+function hablar(texto,boton){
+  if(hablando){speechSynthesis.cancel();hablando=false;if(boton)boton.textContent=boton.dataset.texto;return;}
+  speechSynthesis.cancel();
+  const voz=speechSynthesis.getVoices().find(v=>v.lang.startsWith('es'));
+  const trozos=texto.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g)||[texto];
+  const cola=[];
+  trozos.forEach(t=>{t=t.trim();while(t.length>180){let corte=t.lastIndexOf(' ',180);if(corte<60)corte=180;cola.push(t.slice(0,corte));t=t.slice(corte).trim();}if(t)cola.push(t);});
+  hablando=true;
+  if(boton){boton.dataset.texto=boton.textContent;boton.textContent='⏳ Preparando la voz…';}
+  cola.forEach((t,i)=>{
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang='es-ES'; u.rate=velocidadVoz;
+    if(voz)u.voice=voz;
+    if(i===0)u.onstart=()=>{if(boton)boton.textContent='⏹ Leyendo… toca para parar';};
+    if(i===cola.length-1)u.onend=()=>{hablando=false;if(boton)boton.textContent=boton.dataset.texto;};
+    speechSynthesis.speak(u);
+  });
+}
+$('escuchar-resumen').onclick=e=>hablar(resumenes()[nivel].join(' '),e.currentTarget);
 $('escuchar-dialogos').onclick=()=>{
   speechSynthesis.cancel();
   const voces=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es'));
   const tonos={'Narrador':1,'Señora Bennet':1.35,'Señor Bennet':0.75};
   DIALOGO_ORGULLO.forEach(([q,t])=>{
     const u=new SpeechSynthesisUtterance(t);
-    u.lang='es-ES'; u.pitch=tonos[q]||1; u.rate=0.98;
+    u.lang='es-ES'; u.pitch=tonos[q]||1; u.rate=0.98*velocidadVoz;
     if(voces.length)u.voice=voces[0];
     speechSynthesis.speak(u);
   });
@@ -207,7 +225,7 @@ $('anterior').onclick=()=>{if(capituloActual>1){capituloActual--;mostrarCapitulo
 $('siguiente').onclick=()=>{if(libro&&capituloActual<libro.capitulos.length){capituloActual++;mostrarCapitulo();}};
 $('letra-mas').onclick=()=>{tamLetra=Math.min(1.5,tamLetra+0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo();};
 $('letra-menos').onclick=()=>{tamLetra=Math.max(0.85,tamLetra-0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo();};
-$('escuchar-capitulo').onclick=()=>{if(libro)hablar(libro.capitulos[capituloActual-1].parrafos.join(' '));};
+$('escuchar-capitulo').onclick=e=>{if(libro)hablar(libro.capitulos[capituloActual-1].parrafos.join(' '),e.currentTarget);};
 
 async function abrirLibro(f){
   ficha=f; libro=null; nivel='30s';
