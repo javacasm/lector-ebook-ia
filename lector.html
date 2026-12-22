@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.19 — 10 obras libres</title>
+<title>Lector de prueba v0.3.20 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,10 +19,18 @@ html.oscuro button.activo{color:#171512}
 select,input{background:var(--tarjeta);color:var(--tinta);border:1px solid var(--borde);border-radius:999px;padding:.45rem .6rem;max-width:100%}
 *{box-sizing:border-box}
 body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--fondo);color:var(--tinta)}
-header{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:.6rem 1rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;z-index:5}
+header{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:.55rem 1rem;display:flex;align-items:center;gap:.45rem;z-index:5}
+header h1{flex:1;min-width:0}
+#version,#progreso{white-space:nowrap;font-size:.8rem;color:var(--suave)}
+#tema{flex:none;padding:.35rem .6rem}
 header h1{font-size:1.05rem;margin:0}
 nav{display:flex;gap:.4rem;flex-wrap:wrap;padding:.6rem 1rem}
-button{font:inherit;font-size:.95rem;color:var(--tinta);background:var(--tarjeta);border:1px solid var(--borde);border-radius:999px;padding:.45rem .9rem;cursor:pointer}
+button{font:inherit;font-size:.92rem;color:var(--tinta);background:var(--tarjeta);border:1px solid var(--borde);border-radius:999px;padding:.42rem .8rem;cursor:pointer;white-space:nowrap}
+.grupo-voz{display:inline-flex;align-items:center;gap:.3rem;flex:none}
+.grupo-voz button{padding:.42rem .55rem}
+.voz-velocidad{min-width:2.6em;text-align:center;font-size:.9rem;color:var(--suave)}
+#capitulo{flex:1;min-width:0}
+#selector-libro{flex:1;min-width:0}
 button.activo{background:var(--acento);color:#fff;border-color:var(--acento)}
 main{max-width:44rem;margin:0 auto;padding:0 1rem 4rem}
 .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:1rem;padding:1rem 1.1rem;margin:.8rem 0}
@@ -46,7 +54,7 @@ a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.19</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.20</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
 <nav id="nav" class="oculto">
   <button data-vista="resumen" class="activo">Resumen</button>
   <button data-vista="leer">Leer</button>
@@ -95,7 +103,7 @@ a{color:var(--acento)}
         <button data-nivel="30s" class="activo">30 segundos</button>
         <button data-nivel="2m">2 minutos</button>
         <button data-nivel="10m" id="nivel-10m">10 minutos</button>
-        <button id="escuchar-resumen">🔊 Escuchar</button><button class="voz-lenta" title="Más lento">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Más rápido">🐇</button>
+        <span class="grupo-voz"><button id="escuchar-resumen">🔊 Escuchar</button><button class="voz-lenta" title="Más lento">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Más rápido">🐇</button></span>
       </div>
       <div id="resumen-texto"></div>
       <p id="enlaces"></p>
@@ -112,7 +120,7 @@ a{color:var(--acento)}
       <button id="siguiente">Siguiente →</button>
     </div>
     <div class="controles">
-      <button id="escuchar-capitulo">🔊 Escuchar capítulo</button><button class="voz-lenta" title="Más lento">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Más rápido">🐇</button>
+      <span class="grupo-voz"><button id="escuchar-capitulo">🔊 Escuchar</button><button class="voz-lenta" title="Más lento">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Más rápido">🐇</button></span>
       <button id="abrir-rsvp">⚡ Lectura rápida</button>
       <button id="letra-menos">A−</button>
       <button id="letra-mas">A+</button>
@@ -301,12 +309,12 @@ function hablar(texto,boton){
     empujar();
   });
   hablando=true;
-  if(boton){boton.dataset.texto=boton.textContent;boton.textContent='⏳ Preparando la voz…';}
+  if(boton){boton.dataset.texto=boton.textContent;boton.textContent='⏳ Preparando…';}
   cola.forEach((t,i)=>{
     const u=new SpeechSynthesisUtterance(t);
     u.lang='es-ES'; u.rate=velocidadVoz;
     if(voz)u.voice=voz;
-    if(i===0)u.onstart=()=>{if(boton)boton.textContent='⏹ Leyendo… toca para parar';};
+    if(i===0)u.onstart=()=>{if(boton)boton.textContent='⏹ Parar';};
     if(i===cola.length-1)u.onend=()=>{hablando=false;if(boton)boton.textContent=boton.dataset.texto;};
     speechSynthesis.speak(u);
   });
