@@ -40,11 +40,13 @@ a{color:var(--acento)}
   <button data-vista="leer">Leer</button>
   <button data-vista="wiki">Personajes</button>
   <button data-vista="dialogos" id="nav-dialogos">Diálogos</button>
+  <select id="selector-libro" aria-label="Seleccionar libro"></select>
   <button id="volver">📚 Biblioteca</button>
 </nav>
 <main>
   <section id="vista-biblioteca">
     <p>Diez obras libres, en dominio público, para probar el lector: resumen sin desenlace, lectura, escucha, lectura rápida y personajes.</p>
+    <div class="controles"><label for="selector-libro-2">Libro:</label><select id="selector-libro-2" aria-label="Seleccionar libro"></select></div>
     <div id="catalogo"><p>Cargando la biblioteca…</p></div>
   </section>
 
@@ -212,6 +214,7 @@ async function abrirLibro(f){
   document.querySelectorAll('#niveles button[data-nivel]').forEach(x=>x.classList.toggle('activo',x.dataset.nivel==='30s'));
   $('nav').classList.remove('oculto');
   $('cabecera').textContent=f.titulo;
+  $('selector-libro').value=f.slug; $('selector-libro-2').value=f.slug;
   $('nav-dialogos').style.display=f.slug==='orgullo-y-prejuicio'?'':'none';
   $('nivel-10m').style.display=f.slug==='orgullo-y-prejuicio'?'':'none';
   $('ficha').innerHTML=`<b>${f.titulo}</b>, de ${f.autor}. ${f.gancho}`;
@@ -249,6 +252,10 @@ fetch('datos/catalogo.json').then(r=>r.json()).then(d=>{
       <div class="autor">${f.autor}</div>
       <p>${f.gancho}</p>
     </div>`).join('');
+  const opciones='<option value="">Elige un libro…</option>'+d.libros.map(f=>`<option value="${f.slug}">${f.titulo} — ${f.autor}</option>`).join('');
+  $('selector-libro').innerHTML=opciones; $('selector-libro-2').innerHTML=opciones;
+  const elegir=e=>{const f=catalogo.libros.find(x=>x.slug===e.target.value); if(f)abrirLibro(f);};
+  $('selector-libro').onchange=elegir; $('selector-libro-2').onchange=elegir;
   document.querySelectorAll('.libro').forEach(el=>el.onclick=()=>abrirLibro(catalogo.libros[parseInt(el.dataset.i,10)]));
 }).catch(()=>{$('catalogo').innerHTML='<p>No se pudo cargar la biblioteca.</p>';});
 
