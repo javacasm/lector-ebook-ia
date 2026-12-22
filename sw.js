@@ -1,7 +1,7 @@
 // Service worker del lector: sin conexión tras la primera visita.
 // HTML: red primero (las versiones nuevas llegan al momento), caché de reserva.
 // Datos de los libros e iconos: caché primero, refresco en segundo plano.
-const CACHE = 'lector-v0.3.18';
+const CACHE = 'lector-v0.3.22';
 const PRECACHE = [
   './lector.html',
   './manifest.webmanifest',
@@ -22,7 +22,7 @@ const PRECACHE = [
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => c.addAll(PRECACHE))
+      .then((c) => Promise.allSettled(PRECACHE.map((u) => c.add(u))))
       .then(() => self.skipWaiting())
   );
 });
