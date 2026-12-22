@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.17 — 10 obras libres</title>
+<title>Lector de prueba v0.3.18 — 10 obras libres</title>
+<meta name="theme-color" content="#7a4a21">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lector">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
 <style>
 :root{--fondo:#f7f3ea;--tinta:#26221c;--acento:#7a4a21;--tarjeta:#fffdf7;--borde:#e3d9c6;--suave:#6b6355}
 html.oscuro{--fondo:#171512;--tinta:#e8e0d0;--acento:#d9a45b;--tarjeta:#221f1a;--borde:#3a352c;--suave:#a89c86}
@@ -38,7 +46,7 @@ a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.17</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.18</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
 <nav id="nav" class="oculto">
   <button data-vista="resumen" class="activo">Resumen</button>
   <button data-vista="leer">Leer</button>
@@ -50,6 +58,7 @@ a{color:var(--acento)}
 <main>
   <section id="vista-biblioteca">
     <p>Diez obras libres, en dominio público, para probar el lector: resumen sin desenlace, lectura, escucha, lectura rápida y personajes.</p>
+    <div class="controles"><button id="instalar" class="oculto">📲 Instalar el lector en este dispositivo</button></div>
     <div class="controles"><label for="selector-libro-2">Libro:</label><select id="selector-libro-2" aria-label="Seleccionar libro"></select></div>
     <div class="tarjeta">
       <h2>📥 Tu propio libro</h2>
@@ -783,6 +792,27 @@ $('rsvp-atras').onclick=()=>{
   if(rsvp.pausado)$('rsvp-palabra').textContent=rsvp.palabras[rsvp.i]||'…';
 };
 $('rsvp-cerrar').onclick=rsvpCerrar;
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+let promptInstalar = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  promptInstalar = e;
+  document.getElementById('instalar').classList.remove('oculto');
+});
+document.getElementById('instalar').addEventListener('click', async () => {
+  if (!promptInstalar) return;
+  promptInstalar.prompt();
+  await promptInstalar.userChoice;
+  promptInstalar = null;
+  document.getElementById('instalar').classList.add('oculto');
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('instalar').classList.add('oculto');
+});
 </script>
 </body>
 </html>
