@@ -52,7 +52,7 @@ a{color:var(--acento)}
     <div class="controles"><label for="selector-libro-2">Libro:</label><select id="selector-libro-2" aria-label="Seleccionar libro"></select></div>
     <div class="tarjeta">
       <h2>📥 Tu propio libro</h2>
-      <p>Sube un EPUB sin DRM o elige una carpeta con EPUB: se leen en tu dispositivo, no se suben a ningún servidor. En la versión de escritorio con IA local, de ahí saldrán el resumen, los personajes y los diálogos.</p>
+      <p>Sube un EPUB sin DRM o elige una carpeta con EPUB: se leen en tu dispositivo, no se suben a ningún servidor, y quedan guardados en tu biblioteca de este navegador. En la versión de escritorio con IA local, de ahí saldrán el resumen, los personajes y los diálogos.</p>
       <div class="controles">
         <button id="subir-epub">Subir un EPUB</button>
         <button id="elegir-carpeta">Leer de una carpeta</button>
@@ -163,6 +163,7 @@ const DIALOGO_ORGULLO = [
 let catalogo=null, ficha=null, libro=null, capituloActual=1, nivel='30s';
 let tamLetra=parseFloat(localStorage.getItem('lector-letra')||'1.05');
 const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function pintarTema(){$('tema').textContent=document.documentElement.classList.contains('oscuro')?'☀️':'🌙';}
 $('tema').onclick=()=>{
   const oscuro=document.documentElement.classList.toggle('oscuro');
@@ -241,7 +242,7 @@ $('escuchar-dialogos').onclick=()=>{
 function mostrarCapitulo(){
   const cap=libro.capitulos[capituloActual-1];
   $('capitulo').value=capituloActual;
-  $('texto').innerHTML=`<h2>${cap.titulo}</h2>`+cap.parrafos.map(p=>`<p>${p}</p>`).join('');
+  $('texto').innerHTML=`<h2>${esc(cap.titulo)}</h2>`+cap.parrafos.map(p=>`<p>${esc(p)}</p>`).join('');
   $('texto').style.fontSize=tamLetra+'rem';
   $('progreso').textContent=`${capituloActual} de ${libro.capitulos.length}`;
   localStorage.setItem('lector-cap-'+ficha.slug,capituloActual);
@@ -262,7 +263,7 @@ async function abrirLibro(f){
   $('selector-libro').value=f.slug; $('selector-libro-2').value=f.slug;
   $('nav-dialogos').style.display=f.slug==='orgullo-y-prejuicio'?'':'none';
   $('nivel-10m').style.display=f.slug==='orgullo-y-prejuicio'?'':'none';
-  $('ficha').innerHTML=`<b>${f.titulo}</b>, de ${f.autor}. ${f.gancho}`;
+  $('ficha').innerHTML=`<b>${esc(f.titulo)}</b>, de ${esc(f.autor)}. ${esc(f.gancho)}`;
   $('enlaces').innerHTML=(f.enlaces||[]).map(([t,u])=>`<a href="${u}">${t}</a>`).join(' · ');
   $('personajes').innerHTML=f.personajes.map(([n,d])=>`<div class="personaje"><b>${n}</b><br>${d}</div>`).join('');
   if(f.slug==='orgullo-y-prejuicio')
@@ -277,11 +278,11 @@ async function abrirLibro(f){
   $('texto').innerHTML='<p>Cargando el libro…</p>';
   try{
     libro=f.importado?librosImportados[f.slug]:await (await fetch('datos/'+f.slug+'.json')).json();
-    $('capitulo').innerHTML=libro.capitulos.map(c=>`<option value="${c.n}">${c.titulo}</option>`).join('');
+    $('capitulo').innerHTML=libro.capitulos.map(c=>`<option value="${c.n}">${esc(c.titulo)}</option>`).join('');
     capituloActual=parseInt(localStorage.getItem('lector-cap-'+f.slug)||'1',10);
     if(capituloActual<1||capituloActual>libro.capitulos.length)capituloActual=1;
     const palabras=libro.capitulos.reduce((s,c)=>s+c.parrafos.join(' ').split(/\s+/).length,0);
-    $('ficha').innerHTML=`<b>${f.titulo}</b>, de ${f.autor}. ${f.gancho}<br><small>${libro.capitulos.length} capítulos · unas ${palabras.toLocaleString('es-ES')} palabras · ${f.importado?'tu EPUB, sin salir de tu dispositivo':'texto en dominio público de <a href="'+libro.fuente_url+'">Wikisource</a>'}</small>`;
+    $('ficha').innerHTML=`<b>${esc(f.titulo)}</b>, de ${esc(f.autor)}. ${esc(f.gancho)}<br><small>${libro.capitulos.length} capítulos · unas ${palabras.toLocaleString('es-ES')} palabras · ${f.importado?'tu EPUB, sin salir de tu dispositivo':'texto en dominio público de <a href="'+libro.fuente_url+'">Wikisource</a>'}</small>`;
     mostrarCapitulo();
     mostrar('resumen');
   }catch(e){
@@ -297,11 +298,12 @@ fetch('datos/catalogo.json').then(r=>r.json()).then(d=>{
       <div class="autor">${f.autor}</div>
       <p>${f.gancho}</p>
     </div>`).join('');
-  const opciones='<option value="">Elige un libro…</option>'+d.libros.map(f=>`<option value="${f.slug}">${f.titulo} — ${f.autor}</option>`).join('');
+  const opciones='<option value="">Elige un libro…</option>'+d.libros.map(f=>`<option value="${esc(f.slug)}">${esc(f.titulo)} — ${esc(f.autor)}</option>`).join('');
   $('selector-libro').innerHTML=opciones; $('selector-libro-2').innerHTML=opciones;
   const elegir=e=>{const f=catalogo.libros.find(x=>x.slug===e.target.value); if(f)abrirLibro(f);};
   $('selector-libro').onchange=elegir; $('selector-libro-2').onchange=elegir;
   document.querySelectorAll('.libro').forEach(el=>el.onclick=()=>abrirLibro(catalogo.libros[parseInt(el.dataset.i,10)]));
+  restaurarImportados();
 }).catch(()=>{$('catalogo').innerHTML='<p>No se pudo cargar la biblioteca.</p>';});
 
 
@@ -346,59 +348,141 @@ function resolverRuta(base,rel){
 }
 async function procesarEpub(fichero){
   const zip=await leerZip(await fichero.arrayBuffer());
+  // DRM de verdad: rights.xml (Adobe) o contenido cifrado en encryption.xml.
+  // La ofuscación de fuentes también usa encryption.xml y no es DRM: se ignora.
+  const cifrado=await zip.texto('META-INF/encryption.xml');
+  const contenidoCifrado=cifrado&&[...cifrado.matchAll(/<[^>]*CipherReference[^>]*URI="([^"]+)"/g)]
+    .some(m=>/\.(x?html?|xml)(#.*)?$/i.test(m[1]));
+  if(zip.ficheros['META-INF/rights.xml']||contenidoCifrado)
+    throw new Error('EPUB con DRM: solo se puede leer en la aplicación de la tienda (Adobe, Kindle, Apple)');
   const contenedor=await zip.texto('META-INF/container.xml');
   if(!contenedor)throw new Error('EPUB sin container.xml');
   const rutaOpf=contenedor.match(/full-path="([^"]+)"/)[1];
   const opf=await zip.texto(rutaOpf);
   const doc=new DOMParser().parseFromString(opf,'application/xml');
-  const titulo=(doc.getElementsByTagName('dc:title')[0]||{}).textContent||fichero.name.replace(/\.epub$/i,'');
-  const autor=(doc.getElementsByTagName('dc:creator')[0]||{}).textContent||'Autor desconocido';
+  const meta=nombre=>{const e=[...doc.getElementsByTagName('*')].find(x=>x.localName===nombre);return e?e.textContent.trim():'';};
+  const titulo=meta('title')||fichero.name.replace(/\.epub$/i,'');
+  const autor=meta('creator')||'Autor desconocido';
   const items={};
   [...doc.getElementsByTagName('item')].forEach(it=>items[it.getAttribute('id')]=it.getAttribute('href'));
   const capitulos=[];
   for(const ref of doc.getElementsByTagName('itemref')){
+    if(ref.getAttribute('linear')==='no')continue; // portada, índice y demás no son capítulos
     const href=items[ref.getAttribute('idref')];
     if(!href)continue;
-    const htmlTexto=await zip.texto(resolverRuta(rutaOpf,href));
+    const htmlTexto=await zip.texto(resolverRuta(rutaOpf,href.split('#')[0]));
     if(!htmlTexto)continue;
     const pagina=new DOMParser().parseFromString(htmlTexto,'text/html');
-    const parrafos=[...pagina.querySelectorAll('p,h1,h2,h3,li,blockquote')]
+    pagina.querySelectorAll('nav,script,style').forEach(e=>e.remove());
+    // Solo bloques hoja: un blockquote/li/div que contiene párrafos no se cuenta
+    // otra vez (duplicaba el texto), y un div con texto suelto sí cuenta.
+    const parrafos=[...pagina.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,div,td')]
+      .filter(e=>!e.querySelector('p,li,blockquote,div,td'))
       .map(e=>e.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.length>1);
     if(!parrafos.length)continue;
     const cabecera=pagina.querySelector('h1,h2,h3');
-    capitulos.push({n:capitulos.length+1,titulo:cabecera?cabecera.textContent.trim().slice(0,80):'Capítulo '+(capitulos.length+1),parrafos});
+    capitulos.push({n:capitulos.length+1,titulo:cabecera?cabecera.textContent.replace(/\s+/g,' ').trim().slice(0,80):'Capítulo '+(capitulos.length+1),parrafos});
   }
-  if(!capitulos.length)throw new Error('No se encontró texto: ¿EPUB con DRM?');
-  return {titulo:titulo.trim(),autor:autor.trim(),capitulos};
+  if(!capitulos.length)throw new Error('No se encontró texto legible en el EPUB');
+  return {titulo,autor,capitulos};
 }
 const librosImportados={};
+
+/* Biblioteca propia persistente en IndexedDB (solo en este dispositivo) */
+function abrirBD(){
+  return new Promise((res,rej)=>{
+    const pet=indexedDB.open('lector-ebook-ia',1);
+    pet.onupgradeneeded=()=>pet.result.createObjectStore('libros',{keyPath:'slug'});
+    pet.onsuccess=()=>res(pet.result);
+    pet.onerror=()=>rej(pet.error);
+  });
+}
+async function bdOperacion(modo,fn){
+  const bd=await abrirBD();
+  return new Promise((res,rej)=>{
+    const tx=bd.transaction('libros',modo);
+    const pet=fn(tx.objectStore('libros'));
+    tx.oncomplete=()=>res(pet&&pet.result);
+    tx.onerror=()=>rej(tx.error);
+  });
+}
+const bdGuardar=reg=>bdOperacion('readwrite',t=>t.put(reg));
+const bdBorrar=slug=>bdOperacion('readwrite',t=>t.delete(slug));
+const bdTodos=()=>bdOperacion('readonly',t=>t.getAll());
+function registrarImportado(ficha,datos){
+  librosImportados[ficha.slug]=datos;
+  catalogo.libros.push(ficha);
+  const tarjeta=document.createElement('div');
+  tarjeta.className='tarjeta libro'; tarjeta.dataset.slug=ficha.slug;
+  tarjeta.innerHTML='<h2>'+esc(ficha.titulo)+'</h2><div class="autor">'+esc(ficha.autor)+
+    ' · 📥 tu EPUB</div><p>'+esc(ficha.gancho)+'</p>';
+  const quitar=document.createElement('button');
+  quitar.textContent='🗑 Quitar de mi biblioteca';
+  quitar.onclick=async e=>{
+    e.stopPropagation();
+    await bdBorrar(ficha.slug).catch(()=>{});
+    delete librosImportados[ficha.slug];
+    catalogo.libros=catalogo.libros.filter(f=>f.slug!==ficha.slug);
+    tarjeta.remove();
+    [$('selector-libro'),$('selector-libro-2')].forEach(sel=>{
+      const op=sel.querySelector('option[value="'+ficha.slug+'"]'); if(op)op.remove();
+    });
+    $('import-estado').textContent='«'+ficha.titulo+'» retirado de tu biblioteca.';
+  };
+  tarjeta.appendChild(quitar);
+  tarjeta.onclick=()=>abrirLibro(ficha);
+  $('catalogo').appendChild(tarjeta);
+  [$('selector-libro'),$('selector-libro-2')].forEach(sel=>{
+    const op=document.createElement('option');
+    op.value=ficha.slug; op.textContent=ficha.titulo+' — '+ficha.autor;
+    sel.appendChild(op);
+  });
+}
+async function restaurarImportados(){
+  try{
+    const guardados=await bdTodos();
+    guardados.forEach(reg=>{
+      if(!librosImportados[reg.slug])registrarImportado(reg.ficha,reg.datos);
+    });
+    if(guardados.length)$('import-estado').textContent=
+      guardados.length===1?'1 libro tuyo guardado en tu biblioteca.':
+      guardados.length+' libros tuyos guardados en tu biblioteca.';
+  }catch(e){/* sin IndexedDB: la importación sigue funcionando sin guardar */}
+}
+
 async function importarFicheros(lista){
   const epubs=[...lista].filter(f=>/\.epub$/i.test(f.name));
   if(!epubs.length){$('import-estado').textContent='No se encontró ningún EPUB.';return;}
+  let cargados=0, ultimaFicha=null;
   for(const fichero of epubs){
     $('import-estado').textContent='Leyendo '+fichero.name+'…';
     try{
       const datos=await procesarEpub(fichero);
       const slug='propio-'+datos.titulo.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-');
-      librosImportados[slug]=datos;
+      if(librosImportados[slug]){
+        ultimaFicha=catalogo.libros.find(f=>f.slug===slug);
+        $('import-estado').textContent='«'+datos.titulo+'» ya estaba cargado.';
+        continue;
+      }
+      cargados++;
       const fichaImportada={slug,titulo:datos.titulo,autor:datos.autor,
         gancho:'Tu EPUB, leído en tu dispositivo. Resumen y personajes: cuando la IA local lo procese.',
         resumen30:'Este libro lo has traído tú. De momento puedes leerlo, escucharlo y usar la lectura rápida; el resumen sin desenlace y la wiki de personajes llegarán cuando la versión de escritorio lo procese con la IA local.',
         resumen2:['Este libro lo has traído tú. De momento puedes leerlo, escucharlo y usar la lectura rápida; el resumen sin desenlace y la wiki de personajes llegarán cuando la versión de escritorio lo procese con la IA local.'],
         personajes:[['Pendiente de la IA local','La wiki de personajes se generará al procesar el libro en casa.']],
         importado:true};
-      catalogo.libros.push(fichaImportada);
-      const boton=document.createElement('button');
-      boton.textContent='📖 '+datos.titulo;
-      boton.onclick=()=>abrirLibro(fichaImportada);
-      const div=document.createElement('div');div.className='controles';div.appendChild(boton);
-      $('importados').appendChild(div);
-      $('import-estado').textContent='«'+datos.titulo+'» listo: '+datos.capitulos.length+' capítulos.';
-      abrirLibro(fichaImportada);
+      ultimaFicha=fichaImportada;
+      registrarImportado(fichaImportada,datos);
+      let guardado=true;
+      try{await bdGuardar({slug,ficha:fichaImportada,datos});}catch(e){guardado=false;}
+      $('import-estado').textContent='«'+datos.titulo+'» listo: '+datos.capitulos.length+' capítulos'+
+        (guardado?', guardado en tu biblioteca.':'. No se pudo guardar en este navegador.');
     }catch(e){
       $('import-estado').textContent='No se pudo abrir '+fichero.name+': '+e.message;
     }
   }
+  if(epubs.length===1&&ultimaFicha)abrirLibro(ultimaFicha);
+  else if(cargados>1)$('import-estado').textContent=cargados+' libros cargados: elige uno en la biblioteca o en el desplegable.';
 }
 $('subir-epub').onclick=()=>$('fichero-epub').click();
 $('fichero-epub').onchange=e=>importarFicheros(e.target.files);
@@ -407,9 +491,13 @@ $('elegir-carpeta').onclick=async()=>{
     try{
       const carpeta=await showDirectoryPicker();
       const ficheros=[];
-      for await(const entrada of carpeta.values()){
-        if(entrada.kind==='file'&&/\.epub$/i.test(entrada.name))ficheros.push(await entrada.getFile());
-      }
+      const recorrer=async dir=>{
+        for await(const entrada of dir.values()){
+          if(entrada.kind==='file'&&/\.epub$/i.test(entrada.name))ficheros.push(await entrada.getFile());
+          else if(entrada.kind==='directory')await recorrer(entrada);
+        }
+      };
+      await recorrer(carpeta);
       importarFicheros(ficheros);
     }catch(e){/* cancelado */}
   }else{
