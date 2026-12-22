@@ -1,1 +1,31 @@
-{"background_color":"#f7f3ea","description":"Resúmenes sin desenlace, lectura, escucha y lectura rápida de obras libres y de tus EPUB sin DRM.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icono-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icono-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icono-512.png","type":"image/png"}],"lang":"es","name":"Lector de ebooks con IA","scope":"./","short_name":"Lector","start_url":"./lector.html","theme_color":"#7a4a21"}
+{
+ "background_color": "#f7f3ea",
+ "description": "Resúmenes sin desenlace, lectura, escucha y lectura rápida de obras libres y de tus EPUB sin DRM.",
+ "display": "standalone",
+ "icons": [
+  {
+   "purpose": "any",
+   "sizes": "192x192",
+   "src": "Icono%20192.png",
+   "type": "image/png"
+  },
+  {
+   "purpose": "any",
+   "sizes": "512x512",
+   "src": "Icono%20512.png",
+   "type": "image/png"
+  },
+  {
+   "purpose": "maskable",
+   "sizes": "512x512",
+   "src": "Icono%20512.png",
+   "type": "image/png"
+  }
+ ],
+ "lang": "es",
+ "name": "Lector de ebooks con IA",
+ "scope": "./",
+ "short_name": "Lector",
+ "start_url": "./lector.html",
+ "theme_color": "#7a4a21"
+}

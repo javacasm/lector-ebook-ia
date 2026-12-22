@@ -1,12 +1,12 @@
 // Service worker del lector: sin conexión tras la primera visita.
 // HTML: red primero (las versiones nuevas llegan al momento), caché de reserva.
 // Datos de los libros e iconos: caché primero, refresco en segundo plano.
-const CACHE = 'lector-v0.3.22';
+const CACHE = 'lector-v0.3.23';
 const PRECACHE = [
   './lector.html',
   './manifest.webmanifest',
-  './icono-192.png',
-  './icono-512.png',
+  './Icono%20192.png',
+  './Icono%20512.png',
   './datos/catalogo.json',
   './datos/sherlock-holmes.json',
   './datos/jekyll-hyde.json',
