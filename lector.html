@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.18 — 10 obras libres</title>
+<title>Lector de prueba v0.3.19 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -46,7 +46,7 @@ a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.18</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.19</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
 <nav id="nav" class="oculto">
   <button data-vista="resumen" class="activo">Resumen</button>
   <button data-vista="leer">Leer</button>
@@ -266,9 +266,40 @@ function hablar(texto,boton){
   if(hablando){speechSynthesis.cancel();hablando=false;if(boton)boton.textContent=boton.dataset.texto;return;}
   speechSynthesis.cancel();
   const voz=speechSynthesis.getVoices().find(v=>v.lang.startsWith('es'));
-  const trozos=texto.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g)||[texto];
+  // Trocear por párrafos y frases completas: cada trozo termina en punto
+  // (o en ; o , si una frase es larguísima), nunca a mitad de frase.
+  const parrafos=Array.isArray(texto)?texto:[texto];
   const cola=[];
-  trozos.forEach(t=>{t=t.trim();while(t.length>180){let corte=t.lastIndexOf(' ',180);if(corte<60)corte=180;cola.push(t.slice(0,corte));t=t.slice(corte).trim();}if(t)cola.push(t);});
+  parrafos.forEach(parrafo=>{
+    const frases=parrafo.match(/[^.!?…]+[.!?…]+["»”)]*|[^.!?…]+$/g)||[parrafo];
+    let actual='';
+    const empujar=()=>{if(actual.trim())cola.push(actual.trim());actual='';};
+    frases.forEach(frase=>{
+      frase=frase.trim();
+      if(!frase)return;
+      if(frase.length>700){
+        empujar();
+        // Frase enorme: cortar solo en ; : , o — , nunca a mitad de palabra
+        let resto=frase;
+        while(resto.length>700){
+          let corte=-1;
+          ['; ',': ',', ',' — '].forEach(sep=>{
+            const i=resto.lastIndexOf(sep,700);
+            if(i>corte)corte=i+sep.trimEnd().length;
+          });
+          if(corte<200)break;
+          cola.push(resto.slice(0,corte).trim());
+          resto=resto.slice(corte).trim();
+        }
+        actual=resto;
+      }else if(actual&&actual.length+frase.length>450){
+        empujar(); actual=frase;
+      }else{
+        actual=actual?actual+' '+frase:frase;
+      }
+    });
+    empujar();
+  });
   hablando=true;
   if(boton){boton.dataset.texto=boton.textContent;boton.textContent='⏳ Preparando la voz…';}
   cola.forEach((t,i)=>{
@@ -280,7 +311,7 @@ function hablar(texto,boton){
     speechSynthesis.speak(u);
   });
 }
-$('escuchar-resumen').onclick=e=>hablar(resumenes()[nivel].join(' '),e.currentTarget);
+$('escuchar-resumen').onclick=e=>hablar(resumenes()[nivel],e.currentTarget);
 $('escuchar-dialogos').onclick=()=>{
   speechSynthesis.cancel();
   const voces=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es'));
@@ -307,7 +338,7 @@ $('anterior').onclick=()=>{if(capituloActual>1){capituloActual--;mostrarCapitulo
 $('siguiente').onclick=()=>{if(libro&&capituloActual<libro.capitulos.length){capituloActual++;mostrarCapitulo();}};
 $('letra-mas').onclick=()=>{tamLetra=Math.min(1.5,tamLetra+0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo(true);};
 $('letra-menos').onclick=()=>{tamLetra=Math.max(0.85,tamLetra-0.08);localStorage.setItem('lector-letra',tamLetra);mostrarCapitulo(true);};
-$('escuchar-capitulo').onclick=e=>{if(libro)hablar(libro.capitulos[capituloActual-1].parrafos.join(' '),e.currentTarget);};
+$('escuchar-capitulo').onclick=e=>{if(libro)hablar(libro.capitulos[capituloActual-1].parrafos,e.currentTarget);};
 
 async function abrirLibro(f){
   ficha=f; libro=null; nivel=localStorage.getItem('lector-nivel')||'30s';
