@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.20 — 10 obras libres</title>
+<title>Lector de prueba v0.3.21 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,7 +20,7 @@ select,input{background:var(--tarjeta);color:var(--tinta);border:1px solid var(-
 *{box-sizing:border-box}
 body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--fondo);color:var(--tinta)}
 header{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:.55rem 1rem;display:flex;align-items:center;gap:.45rem;z-index:5}
-header h1{flex:1;min-width:0}
+header h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #version,#progreso{white-space:nowrap;font-size:.8rem;color:var(--suave)}
 #tema{flex:none;padding:.35rem .6rem}
 header h1{font-size:1.05rem;margin:0}
@@ -30,7 +30,7 @@ button{font:inherit;font-size:.92rem;color:var(--tinta);background:var(--tarjeta
 .grupo-voz button{padding:.42rem .55rem}
 .voz-velocidad{min-width:2.6em;text-align:center;font-size:.9rem;color:var(--suave)}
 #capitulo{flex:1;min-width:0}
-#selector-libro{flex:1;min-width:0}
+#selector-libro{flex:1 1 12rem;min-width:0}
 button.activo{background:var(--acento);color:#fff;border-color:var(--acento)}
 main{max-width:44rem;margin:0 auto;padding:0 1rem 4rem}
 .tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:1rem;padding:1rem 1.1rem;margin:.8rem 0}
@@ -54,7 +54,7 @@ a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.20</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.21</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
 <nav id="nav" class="oculto">
   <button data-vista="resumen" class="activo">Resumen</button>
   <button data-vista="leer">Leer</button>
