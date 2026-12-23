@@ -1,7 +1,7 @@
 // Service worker del lector: sin conexión tras la primera visita.
 // HTML: red primero (las versiones nuevas llegan al momento), caché de reserva.
 // Datos de los libros e iconos: caché primero, refresco en segundo plano.
-const CACHE = 'lector-v0.4.0';
+const CACHE = 'lector-v0.4.1';
 const PRECACHE = [
   './lector.html',
   './manifest.webmanifest',
@@ -40,15 +40,15 @@ self.addEventListener('fetch', (e) => {
   // Solo GET del propio origen: Ollama (localhost/LAN) y enlaces externos, intactos.
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  if (e.request.mode === 'navigate') {
+  if (e.request.mode === 'navigate' || url.pathname.includes('/datos/')) {
     e.respondWith(
       fetch(e.request)
         .then((r) => {
           const copia = r.clone();
-          caches.open(CACHE).then((c) => c.put('./lector.html', copia));
+          caches.open(CACHE).then((c) => c.put(e.request.mode === 'navigate' ? './lector.html' : e.request, copia));
           return r;
         })
-        .catch(() => caches.match('./lector.html'))
+        .catch(() => caches.match(e.request.mode === 'navigate' ? './lector.html' : e.request))
     );
     return;
   }
