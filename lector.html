@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.30 — 10 obras libres</title>
+<title>Lector de prueba v0.3.31 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -55,19 +55,20 @@ small{color:var(--suave)}
 code{overflow-wrap:anywhere}
 a{color:var(--acento)}
 
-@media(min-width:980px){
+@media(min-width:760px){
  nav{padding:0}
- nav button[data-vista]{position:fixed;left:max(.6rem,calc(50vw - 22rem - 8.2rem));width:7.4rem;text-align:left;z-index:5}
+ nav button[data-vista],#volver{position:fixed;z-index:5;writing-mode:vertical-rl;padding:.9rem .45rem}
+ nav button[data-vista]{left:max(.35rem,calc(50vw - 22rem - 3.4rem));transform:rotate(180deg)}
  nav button[data-vista="resumen"]{top:7rem}
- nav button[data-vista="leer"]{top:10rem}
- nav button[data-vista="wiki"]{top:13rem}
- nav button[data-vista="dialogos"]{top:16rem}
- #volver{position:fixed;right:max(.6rem,calc(50vw - 22rem - 8.2rem));top:7rem;width:7.4rem;text-align:left;z-index:5}
+ nav button[data-vista="leer"]{top:14.5rem}
+ nav button[data-vista="wiki"]{top:19rem}
+ nav button[data-vista="dialogos"]{top:26.5rem}
+ #volver{right:max(.35rem,calc(50vw - 22rem - 3.4rem));top:7rem}
 }
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.30</span>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.31</span>
 <span id="controles-generales" style="display:none">
   <span class="grupo-voz"><button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button></span>
   <span class="grupo-voz"><button class="voz-lenta" title="Voz más lenta">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Voz más rápida">🐇</button></span>
@@ -138,6 +139,7 @@ a{color:var(--acento)}
       <button id="siguiente" title="Capítulo siguiente">→</button>
     </div>
     <div class="tarjeta" id="texto"><p>Cargando el libro…</p></div>
+    <div class="controles" style="justify-content:space-between;margin:1rem 0 2rem"><button id="anterior-fin">← Capítulo anterior</button><button id="siguiente-fin" class="activo">Capítulo siguiente →</button></div>
   </section>
 
   <section id="vista-wiki" class="oculto">
@@ -399,12 +401,17 @@ function mostrarCapitulo(conservarPunto){
   $('texto').innerHTML=cap.parrafos.map(p=>`<p>${esc(p)}</p>`).join('');
   $('capitulo-num').textContent=`${capituloActual}/${libro.capitulos.length}`;
   pintarAvance(0);
+  $('anterior-fin').style.visibility=capituloActual>1?'visible':'hidden';
+  $('siguiente-fin').style.visibility=capituloActual<libro.capitulos.length?'visible':'hidden';
+  if(capituloActual<libro.capitulos.length)$('siguiente-fin').textContent='Siguiente: '+libro.capitulos[capituloActual].titulo+' →';
   localStorage.setItem('lector-cap-'+ficha.slug,capituloActual);
   if(conservarPunto)restaurarPuntoLectura();else window.scrollTo(0,0);
 }
 $('capitulo').onchange=e=>{capituloActual=parseInt(e.target.value,10);mostrarCapitulo();};
 $('anterior').onclick=()=>{if(capituloActual>1){capituloActual--;mostrarCapitulo();}};
 $('siguiente').onclick=()=>{if(libro&&capituloActual<libro.capitulos.length){capituloActual++;mostrarCapitulo();}};
+$('anterior-fin').onclick=()=>$('anterior').click();
+$('siguiente-fin').onclick=()=>$('siguiente').click();
 document.querySelectorAll('.letra-mas').forEach(b=>b.onclick=()=>{tamLetra=Math.min(2.2,Math.round((tamLetra+0.1)*100)/100);localStorage.setItem('lector-letra',tamLetra);aplicarLetra();if(vistaActual==='leer'&&libro)restaurarPuntoLectura();});
 document.querySelectorAll('.letra-menos').forEach(b=>b.onclick=()=>{tamLetra=Math.max(0.85,Math.round((tamLetra-0.1)*100)/100);localStorage.setItem('lector-letra',tamLetra);aplicarLetra();if(vistaActual==='leer'&&libro)restaurarPuntoLectura();});
 document.querySelectorAll('.tema-rsvp').forEach(b=>b.onclick=()=>$('tema').click());
