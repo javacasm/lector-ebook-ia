@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.32 — 10 obras libres</title>
+<title>Lector de prueba v0.3.33 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -68,7 +68,7 @@ a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.32</span>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.33</span>
 <span id="controles-generales" style="display:none">
   <span class="grupo-voz"><button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button></span>
   <span class="grupo-voz"><button class="voz-lenta" title="Voz más lenta">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Voz más rápida">🐇</button></span>
@@ -446,7 +446,7 @@ async function abrirLibro(f){
     if(capituloActual<1||capituloActual>libro.capitulos.length)capituloActual=1;
     palabrasCapitulo=libro.capitulos.map(c=>c.parrafos.join(' ').split(/\s+/).length);
     const palabras=palabrasCapitulo.reduce((s,n)=>s+n,0);
-    $('ficha').innerHTML=`<b>${esc(f.titulo)}</b>, de ${esc(f.autor)}. ${esc(f.gancho)}<br><small>${libro.capitulos.length} capítulos · unas ${palabras.toLocaleString('es-ES')} palabras · ${f.importado?'tu EPUB, sin salir de tu dispositivo':'texto en dominio público de <a href="'+libro.fuente_url+'">Wikisource</a>'}</small>`;
+    $('ficha').innerHTML=`<b>${esc(f.titulo)}</b>, de ${esc(f.autor)}. ${esc(f.gancho)}<br><small>${libro.capitulos.length} capítulos · unas ${palabras.toLocaleString('es-ES')} palabras · ${f.importado?'tu EPUB, sin salir de tu dispositivo':'<a href="'+libro.fuente_url+'">'+esc(libro.fuente||'Wikisource')+'</a>'}</small>`;
     $('generar-ia').classList.toggle('oculto',!f.importado);
     $('ia-estado').textContent='';
     mostrarCapitulo();
