@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.33 — 10 obras libres</title>
+<title>Lector de prueba v0.3.34 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -65,10 +65,11 @@ a{color:var(--acento)}
  nav button[data-vista="dialogos"]{top:26.5rem}
  #volver{right:max(.35rem,calc(50vw - 22rem - 3.4rem));top:7rem}
 }
+details{margin:.5rem 0}summary{cursor:pointer;font-weight:bold;padding:.3rem 0}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.33</span>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.34</span>
 <span id="controles-generales" style="display:none">
   <span class="grupo-voz"><button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button></span>
   <span class="grupo-voz"><button class="voz-lenta" title="Voz más lenta">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Voz más rápida">🐇</button></span>
@@ -97,12 +98,14 @@ a{color:var(--acento)}
         <input type="file" id="fichero-carpeta" webkitdirectory class="oculto">
       </div>
       <p id="import-estado"><small>Los EPUB con DRM (Adobe, Kindle, Apple) no se pueden abrir fuera de sus aplicaciones.</small></p>
+      <details><summary>⬇⬆ Exportar / importar mi biblioteca (ZIP)</summary>
       <div class="controles">
         <button id="exportar-zip">⬇ Exportar mi biblioteca (ZIP)</button>
         <button id="importar-zip-btn">⬆ Importar ZIP</button>
         <input type="file" id="fichero-zip" accept=".zip,application/zip" class="oculto">
       </div>
-      <h3>🤖 IA local (Ollama en tu Legion)</h3>
+      </details>
+      <details><summary>🤖 IA local (Ollama en tu Legion)</summary>
       <p><small>Conecta con el Ollama de tu casa para generar el resumen sin desenlace y los personajes de tus libros importados. Desde el propio Legion, <code>http://localhost:11434</code> cuenta como origen seguro en Firefox y Chrome, así que no debería bloquearlo el contenido mixto; lo que sí hay que permitir es el origen de esta página en Ollama (CORS). Si Ollama va como servicio en Linux Mint: <code>sudo systemctl edit ollama</code>, añade <code>[Service]</code> y <code>Environment="OLLAMA_ORIGINS=https://javacasm.github.io"</code>, y luego <code>sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart ollama</code>. Si lo arrancas a mano: <code>OLLAMA_ORIGINS=https://javacasm.github.io ollama serve</code>. Desde el móvil, «localhost» sería el propio móvil: ahí haría falta la dirección del Legion en tu red y servir Ollama por HTTPS o abrir el lector en local.</small></p>
       <div class="controles">
         <input id="ollama-url" size="26" aria-label="Dirección de Ollama">
@@ -110,6 +113,7 @@ a{color:var(--acento)}
         <button id="ollama-probar">Probar conexión</button>
       </div>
       <p id="ollama-estado"><small>Sin conectar.</small></p>
+      </details>
       <div id="importados"></div>
     </div>
     <div id="catalogo"><p>Cargando la biblioteca…</p></div>
@@ -303,26 +307,35 @@ function pararVoz(){
 }
 function reproducirCola(desde){
   if(!('speechSynthesis' in window))return;
+  hablando=true;
   const voces=speechSynthesis.getVoices();
   const voz=voces.find(v=>v.lang&&v.lang.replace('_','-').toLowerCase().startsWith('es'));
-  hablando=true;
-  for(let i=desde;i<colaVoz.length;i++){
+  const siguiente=i=>{
+    if(!hablando)return;
+    if(i>=colaVoz.length){pararVoz();return;}
+    indiceVoz=i;
     const trozo=colaVoz[i];
     const texto=typeof trozo==='string'?trozo:trozo.texto;
     const u=new SpeechSynthesisUtterance(texto);
-    u.lang='es-ES'; u.rate=velocidadVoz;
+    window._fraseActual=u; // sin referencia viva, iOS puede perder la frase
+    u.lang='es-ES'; u.rate=velocidadVoz; u.volume=1;
     if(tonosVoz&&trozo.quien)u.pitch=tonosVoz[trozo.quien]||1;
     if(voz)u.voice=voz;
-    u.onstart=()=>{indiceVoz=i;if(botonVoz)botonVoz.textContent='⏹ Parar';};
+    u.onstart=()=>{if(botonVoz)botonVoz.textContent=textoParar();};
+    u.onend=()=>siguiente(i+1);
     u.onerror=e=>{
       if(e.error==='interrupted'||e.error==='canceled')return;
-      if(botonVoz)botonVoz.textContent='⚠️ Sin voz: toca para reintentar';
+      if(botonVoz)botonVoz.textContent='⚠️';
       pararVoz();
     };
-    if(i===colaVoz.length-1)u.onend=()=>pararVoz();
     speechSynthesis.speak(u);
-  }
-  if(speechSynthesis.paused)speechSynthesis.resume();
+    if(speechSynthesis.paused)speechSynthesis.resume();
+  };
+  siguiente(desde);
+}
+function textoParar(){
+  // En la cabecera el botón es un icono: «Parar» descoloca el resto
+  return (botonVoz&&botonVoz.dataset.texto&&botonVoz.dataset.texto.length<=2)?'⏹':'⏹ Parar';
 }
 function hablar(texto,boton){
   if(hablando){speechSynthesis.cancel();pararVoz();return;}
@@ -331,7 +344,7 @@ function hablar(texto,boton){
     return;
   }
   botonVoz=boton||null; tonosVoz=null;
-  if(boton){boton.dataset.texto=boton.textContent;boton.textContent='⏳ Preparando…';}
+  if(boton){boton.dataset.texto=boton.textContent;boton.textContent=boton.textContent.length<=2?'⏳':'⏳ Preparando…';}
   try{
     const parrafos=Array.isArray(texto)?texto:[texto];
     colaVoz=[];
@@ -369,7 +382,7 @@ function hablar(texto,boton){
     // iOS a veces no dispara onstart: si en 1,5 s no suena, avisar en el botón
     setTimeout(()=>{
       if(hablando&&botonVoz&&botonVoz.textContent.startsWith('⏳'))
-        botonVoz.textContent='⏹ Parar';
+        botonVoz.textContent=textoParar();
     },1500);
   }catch(e){
     if(boton)boton.textContent='⚠️ Error de voz: '+e.message;
