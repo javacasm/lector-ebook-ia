@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.24 — 10 obras libres</title>
+<title>Lector de prueba v0.3.25 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,8 @@ html.oscuro button.activo{color:#171512}
 select,input{background:var(--tarjeta);color:var(--tinta);border:1px solid var(--borde);border-radius:999px;padding:.45rem .6rem;max-width:100%}
 *{box-sizing:border-box}
 body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--fondo);color:var(--tinta)}
-header{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:.55rem 1rem;display:flex;align-items:center;gap:.45rem;z-index:5}
+header{position:sticky;top:0;background:var(--fondo);border-bottom:1px solid var(--borde);padding:.55rem 1rem;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;z-index:5}
+header .grupo-voz button{padding:.3rem .5rem;font-size:.88rem}
 header h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #version,#progreso{white-space:nowrap;font-size:.8rem;color:var(--suave)}
 #tema{flex:none;padding:.35rem .6rem}
@@ -56,7 +57,12 @@ a{color:var(--acento)}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.24</span><span id="progreso"></span><button id="tema" title="Modo oscuro / claro">🌙</button></header>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="version" title="Versión del lector">v0.3.25</span><span id="progreso"></span>
+<span id="controles-generales" style="display:none">
+  <span class="grupo-voz"><button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button></span>
+  <span class="grupo-voz"><button class="voz-lenta" title="Voz más lenta">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Voz más rápida">🐇</button></span>
+</span>
+<button id="tema" title="Modo oscuro / claro">🌙</button></header>
 <nav id="nav" class="oculto">
   <button data-vista="resumen" class="activo">Resumen</button>
   <button data-vista="leer">Leer</button>
@@ -65,10 +71,6 @@ a{color:var(--acento)}
   <select id="selector-libro" aria-label="Seleccionar libro"></select>
   <button id="volver">📚 Biblioteca</button>
 </nav>
-<div id="controles-generales" class="controles oculto" style="padding:0 1rem">
-  <span class="grupo-voz"><button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button></span>
-  <span class="grupo-voz"><button class="voz-lenta" title="Voz más lenta">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Voz más rápida">🐇</button></span>
-</div>
 <main>
   <section id="vista-biblioteca">
     <p>Diez obras libres, en dominio público, para probar el lector: resumen sin desenlace, lectura, escucha, lectura rápida y personajes.</p>
@@ -121,8 +123,8 @@ a{color:var(--acento)}
 
   <section id="vista-leer" class="oculto">
     <div class="controles">
-      <select id="capitulo"></select>
       <button id="anterior">← Anterior</button>
+      <select id="capitulo"></select>
       <button id="siguiente">Siguiente →</button>
     </div>
     <div class="controles">
@@ -249,7 +251,7 @@ document.querySelectorAll('#nav button[data-vista]').forEach(b=>b.onclick=()=>mo
 $('volver').onclick=()=>{
   localStorage.removeItem('lector-ultimo');
   ficha=null;
-  $('nav').classList.add('oculto'); $('controles-generales').classList.add('oculto');
+  $('nav').classList.add('oculto'); $('controles-generales').style.display='none';
   $('cabecera').textContent='Lector de prueba';
   $('progreso').textContent='';
   mostrar('biblioteca');
@@ -379,7 +381,7 @@ $('escuchar-dialogos').onclick=e=>{
 function mostrarCapitulo(conservarPunto){
   const cap=libro.capitulos[capituloActual-1];
   $('capitulo').value=capituloActual;
-  $('texto').innerHTML=`<h2>${esc(cap.titulo)}</h2>`+cap.parrafos.map(p=>`<p>${esc(p)}</p>`).join('');
+  $('texto').innerHTML=cap.parrafos.map(p=>`<p>${esc(p)}</p>`).join('');
   $('progreso').textContent=`${capituloActual} de ${libro.capitulos.length}`;
   localStorage.setItem('lector-cap-'+ficha.slug,capituloActual);
   if(conservarPunto)restaurarPuntoLectura();else window.scrollTo(0,0);
@@ -396,7 +398,7 @@ async function abrirLibro(f){
   ficha=f; libro=null; nivel=localStorage.getItem('lector-nivel')||'30s';
   if(nivel==='10m'&&f.slug!=='orgullo-y-prejuicio')nivel='2m';
   document.querySelectorAll('#niveles button[data-nivel]').forEach(x=>x.classList.toggle('activo',x.dataset.nivel===nivel));
-  $('nav').classList.remove('oculto'); $('controles-generales').classList.remove('oculto');
+  $('nav').classList.remove('oculto'); $('controles-generales').style.display='contents';
   $('cabecera').textContent=f.titulo;
   $('selector-libro').value=f.slug; $('selector-libro-2').value=f.slug;
   $('nav-dialogos').style.display=f.slug==='orgullo-y-prejuicio'?'':'none';
