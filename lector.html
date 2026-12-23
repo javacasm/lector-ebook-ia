@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.35 — 10 obras libres</title>
+<title>Lector de prueba v0.4.0 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -69,7 +69,7 @@ details{margin:.5rem 0}summary{cursor:pointer;font-weight:bold;padding:.3rem 0}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.35</span>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.4.0</span>
 <span id="controles-generales" style="display:none">
   <span class="grupo-voz"><button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button></span>
   <span class="grupo-voz"><button class="voz-lenta" title="Voz más lenta">−</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Voz más rápida">+</button></span>
@@ -218,7 +218,7 @@ function aplicarLetra(){document.documentElement.style.setProperty('--letra',tam
 aplicarLetra();
 const $=id=>document.getElementById(id);
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function pintarTema(){$('tema').textContent=document.documentElement.classList.contains('oscuro')?'☀️':'🌙';}
+function pintarTema(){const icono=document.documentElement.classList.contains('oscuro')?'☀️':'🌙';$('tema').textContent=icono;document.querySelectorAll('.tema-rsvp').forEach(b=>b.textContent=icono);}
 $('tema').onclick=()=>{
   const oscuro=document.documentElement.classList.toggle('oscuro');
   localStorage.setItem('lector-tema',oscuro?'oscuro':'claro');
@@ -384,6 +384,12 @@ function hablar(texto,boton){
       if(hablando&&botonVoz&&botonVoz.textContent.startsWith('⏳'))
         botonVoz.textContent=textoParar();
     },1500);
+    setTimeout(()=>{
+      if(hablando&&botonVoz&&!speechSynthesis.speaking&&!speechSynthesis.pending){
+        botonVoz.textContent='⚠️ Sin voz aquí';
+        pararVoz();
+      }
+    },5000);
   }catch(e){
     if(boton)boton.textContent='⚠️ Error de voz: '+e.message;
     pararVoz();
@@ -413,7 +419,7 @@ function mostrarCapitulo(conservarPunto){
   $('capitulo').value=capituloActual;
   $('texto').innerHTML=cap.parrafos.map(p=>`<p>${esc(p)}</p>`).join('');
   $('capitulo-num').textContent=`${capituloActual}/${libro.capitulos.length}`;
-  pintarAvance(0);
+  window.scrollTo(0,0); pintarAvance(0);
   $('anterior-fin').style.visibility=capituloActual>1?'visible':'hidden';
   $('siguiente-fin').style.visibility=capituloActual<libro.capitulos.length?'visible':'hidden';
   if(capituloActual<libro.capitulos.length)$('siguiente-fin').textContent='Siguiente: '+libro.capitulos[capituloActual].titulo+' →';
@@ -449,8 +455,11 @@ async function abrirLibro(f){
   if(f.sin_texto){
     $('texto').innerHTML='<p>El texto transcrito de esta obra aún no está en Wikisource; tienes los facsímiles y el audiolibro en los enlaces del resumen.</p>';
     $('capitulo').innerHTML=''; $('progreso').textContent=''; $('capitulo-num').textContent='';
+    $('escuchar-capitulo').classList.add('oculto'); $('abrir-rsvp').classList.add('oculto');
+    document.querySelectorAll('#vista-leer .controles').forEach(c=>c.style.display='none');
     return;
   }
+  document.querySelectorAll('#vista-leer .controles').forEach(c=>c.style.display='');
   $('texto').innerHTML='<p>Cargando el libro…</p>';
   try{
     libro=f.importado?librosImportados[f.slug]:await (await fetch('datos/'+f.slug+'.json')).json();
