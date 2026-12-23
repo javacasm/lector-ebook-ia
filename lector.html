@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lector de prueba v0.3.28 — 10 obras libres</title>
+<title>Lector de prueba v0.3.29 — 10 obras libres</title>
 <meta name="theme-color" content="#7a4a21">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -54,10 +54,20 @@ select,input[type=range]{font:inherit}
 small{color:var(--suave)}
 code{overflow-wrap:anywhere}
 a{color:var(--acento)}
+
+@media(min-width:980px){
+ nav{padding:0}
+ nav button[data-vista]{position:fixed;left:max(.6rem,calc(50vw - 22rem - 8.2rem));width:7.4rem;text-align:left;z-index:5}
+ nav button[data-vista="resumen"]{top:7rem}
+ nav button[data-vista="leer"]{top:10rem}
+ nav button[data-vista="wiki"]{top:13rem}
+ nav button[data-vista="dialogos"]{top:16rem}
+ #volver{position:fixed;right:max(.6rem,calc(50vw - 22rem - 8.2rem));top:7rem;width:7.4rem;text-align:left;z-index:5}
+}
 </style>
 </head>
 <body>
-<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.28</span>
+<header><h1 id="cabecera">Lector de prueba</h1><span id="progreso" title="Avance en el libro"></span><span id="version" title="Versión del lector">v0.3.29</span>
 <span id="controles-generales" style="display:none">
   <span class="grupo-voz"><button class="letra-menos" title="Letra más pequeña">A−</button><button class="letra-mas" title="Letra más grande">A+</button></span>
   <span class="grupo-voz"><button class="voz-lenta" title="Voz más lenta">🐢</button><span class="voz-velocidad"></span><button class="voz-rapida" title="Voz más rápida">🐇</button></span>
